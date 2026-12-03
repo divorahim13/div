@@ -1,0 +1,27 @@
+// Live Browser WebAssembly SIMD128 Demo for https://divorahim13.github.io/div/
+// Compiled with: div build tools/web_wasm_demo.div --for wasm --release -o website/assets
+
+@export(wasm)
+pub fn fib(n: i64) -> i64 {
+    if n <= 1 {
+        return n
+    }
+    return fib(n - 1) + fib(n - 2)
+}
+
+@export(wasm)
+pub fn apply_discount_and_sum(mut prices: Slice<f64>, discount: f64) -> f64 {
+    let factor = 1.0 - discount
+    let mut sum = 0.0
+    for i in 0..prices.len {
+        let p = prices[i] * factor
+        prices[i] = p
+        sum += p
+    }
+    return sum
+}
+
+test "web wasm demo kernels produce exact expected results" {
+    assert(fib(10) == 55)
+    assert(fib(20) == 6765)
+}

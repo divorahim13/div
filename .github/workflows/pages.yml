@@ -5,6 +5,11 @@ on:
     branches: [main]
     paths:
       - "website/**"
+      - "docs/**"
+      - "examples/**"
+      - "tools/**"
+      - "llms.txt"
+      - "CHANGELOG.md"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -26,6 +31,19 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Install DIV v1.1.0 compiler & build portal via tools/div_sitegen.div
+        run: |
+          mkdir -p /tmp/div-release
+          curl -fsSL "https://github.com/divorahim13/div/releases/download/v1.1.0/div-1.1.0-linux-x86_64.tar.gz" \
+            | tar -xz -C /tmp/div-release
+          DIV_DIR="/tmp/div-release/div-1.1.0-linux-x86_64/bin"
+          export LD_LIBRARY_PATH="${DIV_DIR}:${LD_LIBRARY_PATH:-}"
+          "${DIV_DIR}/div" --version
+          "${DIV_DIR}/div" test tools/web_wasm_demo.div
+          "${DIV_DIR}/div" test tools/div_sitegen.div
+          "${DIV_DIR}/div" run tools/div_sitegen.div
+          ls -lh website/assets/site_data.json website/assets/web_wasm_demo.wasm website/assets/hero-bg.jpg website/llms.txt
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5

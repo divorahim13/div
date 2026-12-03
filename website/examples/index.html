@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="div-root" content="..">
+  <title>28 Verified DIV Examples &amp; Dogfooding Tools — DIV v1.1.0</title>
+  <meta name="description" content="Interactive filterable explorer of all 28 verified DIV v1.1.0 programs: VRA arenas, SoA SIMD, HTTP/TLS/PostgreSQL, Python/Node/WASM interop, bare-metal asm!, and this website's DIV generator.">
+  <link rel="icon" type="image/svg+xml" href="../assets/logo.svg">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>
+    (function(){try{var t=localStorage.getItem('div-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}})();
+  </script>
+</head>
+<body data-page="examples">
+  <header id="site-nav"></header>
+
+  <main class="examples-shell">
+    <div style="margin-bottom:22px">
+      <span class="pill pill-green"><span class="pill-dot"></span> Bundled by tools/div_sitegen.div (0 leaks)</span>
+      <h1 style="margin:12px 0 8px;font-size:clamp(1.75rem,3vw,2.4rem);color:var(--text-strong);letter-spacing:-0.028em">
+        Verified DIV v1.1.0 Example Explorer
+      </h1>
+      <p style="margin:0;color:var(--text-muted);max-width:740px">
+        Browse every canonical program in the repository — from Hello World and VRA arenas to PostgreSQL SCRAM-SHA-256,
+        bare-metal inline <code>asm!</code>, and the pure DIV source powering this portal.
+      </p>
+    </div>
+
+    <div class="examples-toolbar">
+      <div class="tabs" id="example-categories" style="margin-bottom:0"></div>
+      <input type="search" id="example-filter" class="filter-input" style="min-width:300px" placeholder="Filter examples (SCRAM, asm!, WASM)...">
+    </div>
+
+    <div class="examples-split">
+      <div class="example-list" id="example-list" aria-label="Examples list"></div>
+      <section class="example-viewer" id="example-viewer">
+        <p style="color:var(--text-muted)">Loading 28 DIV source files...</p>
+      </section>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+  <script type="module" src="../assets/app.js"></script>
+</body>
+</html>

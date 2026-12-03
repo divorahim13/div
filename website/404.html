@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="div-root" content=".">
+  <title>404 — Page Not Found | DIV Programming Language</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
+  <link rel="stylesheet" href="./assets/style.css">
+  <script>
+    (function(){try{var t=localStorage.getItem('div-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}})();
+  </script>
+</head>
+<body data-page="404">
+  <header id="site-nav"></header>
+  <main class="container" style="padding:110px 24px;text-align:center">
+    <span class="pill">HTTP 404</span>
+    <h1 style="font-size:clamp(2.2rem,5vw,3.4rem);margin:14px 0 12px;color:var(--text-strong)">Page Not Found</h1>
+    <p style="color:var(--text-muted);max-width:480px;margin:0 auto 28px">
+      That route doesn't exist in the DIV v1.1.0 portal. Jump straight back to the homepage, The DIV Book, or press <code>Ctrl+K</code> to search.
+    </p>
+    <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap">
+      <a class="btn btn-primary" href="./">Back to Home</a>
+      <a class="btn btn-secondary" href="./docs/">Read The DIV Book</a>
+      <a class="btn btn-secondary" href="./examples/">Explore Examples</a>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script type="module" src="./assets/app.js"></script>
+</body>
+</html>

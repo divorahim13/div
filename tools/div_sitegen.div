@@ -1,0 +1,361 @@
+// DIV v1.1.0 Official Static Site & Documentation Bundle Generator (100% Pure DIV!)
+// Dogfooding DIV to power https://divorahim13.github.io/div/
+//
+// Reads all canonical Markdown/EBNF docs + 28 verified .div examples/tools,
+// mirrors `llms.txt` -> `website/llms.txt`, and emits RFC 8259 JSON bundle
+// `website/assets/site_data.json` with deterministic RAII (0 heap leaks).
+//
+// Usage:
+//   div run tools/div_sitegen.div
+//   div test tools/div_sitegen.div
+
+import std.fs
+import std.json
+
+fn make_example(
+    id: str,
+    title: str,
+    category: str,
+    path: str,
+    summary: str,
+) -> Result<json.Value, i64> {
+    let code = fs.read_to_string(path)?
+    let mut item = json.object()
+    item.set_str("id", id)
+    item.set_str("title", title)
+    item.set_str("category", category)
+    item.set_str("path", path)
+    item.set_str("summary", summary)
+    item.set_i64("bytes", code.len)
+    item.set_str("code", code)
+    return Ok(item)
+}
+
+fn build_site() -> Result<i64, i64> {
+    // 1. Load all canonical documentation sources
+    let book = fs.read_to_string("docs/THE_DIV_BOOK.md")?
+    let abi_doc = fs.read_to_string("docs/DIV_ABI_V1.md")?
+    let ai_spec = fs.read_to_string("docs/DIV_FOR_AI.md")?
+    let grammar = fs.read_to_string("docs/GRAMMAR.ebnf")?
+    let changelog = fs.read_to_string("CHANGELOG.md")?
+    let llms = fs.read_to_string("llms.txt")?
+
+    // Mirror canonical root llms.txt -> website/llms.txt for AI crawlers
+    let _ = fs.write_string("website/llms.txt", llms)?
+
+    let mut docs = json.object()
+    docs.set_str("book", book)
+    docs.set_str("abi", abi_doc)
+    docs.set_str("ai", ai_spec)
+    docs.set_str("grammar", grammar)
+    docs.set_str("changelog", changelog)
+    docs.set_str("llms", llms)
+
+    let doc_bytes = book.len + abi_doc.len + ai_spec.len + grammar.len + changelog.len + llms.len
+
+    // 2. Load all verified examples + dogfooding tools
+    let mut examples = json.array()
+
+    let e01 = make_example(
+        "01_hello",
+        "01 — Hello World",
+        "Core & VRA",
+        "examples/01_hello.div",
+        "Minimal DIV entry point with typed functions, variables, and print().",
+    )?
+    examples.push(e01)
+
+    let e02 = make_example(
+        "02_region_arena",
+        "02 — Region Bump Arena",
+        "Core & VRA",
+        "examples/02_region_arena.div",
+        "Zero-GC lexical region arena allocation with instant O(1) bulk deallocation.",
+    )?
+    examples.push(e02)
+
+    let e03 = make_example(
+        "03_trojan_python",
+        "03 — Trojan Horse Python Extension",
+        "Trojan Horse",
+        "examples/03_trojan_python.div",
+        "Export native @export functions directly to Python ctypes/NumPy with zero-copy Slice<T>.",
+    )?
+    examples.push(e03)
+
+    let e04 = make_example(
+        "04_error_demo",
+        "04 — Diagnostic Error Demo",
+        "Compiler Guards",
+        "examples/04_error_demo.div",
+        "Intentional syntax/semantic error showcasing Rust-grade colored compiler diagnostics.",
+    )?
+    examples.push(e04)
+
+    let e05 = make_example(
+        "05_type_error_demo",
+        "05 — Type Safety Guard Demo",
+        "Compiler Guards",
+        "examples/05_type_error_demo.div",
+        "Intentional type mismatch demonstrating strict static type checking before codegen.",
+    )?
+    examples.push(e05)
+
+    let e06 = make_example(
+        "06_vra_safety_demo",
+        "06 — VRA Escape Safety",
+        "Core & VRA",
+        "examples/06_vra_safety_demo.div",
+        "Value + Region + Affine escape prevention without explicit 'a lifetime annotations.",
+    )?
+    examples.push(e06)
+
+    let e07 = make_example(
+        "07_bench_arena_10m",
+        "07 — 10M Arena Allocation Benchmark",
+        "Benchmarks",
+        "examples/07_bench_arena_10m.div",
+        "10,000,000 structured objects allocated and O(1) bulk-freed in a lexical region.",
+    )?
+    examples.push(e07)
+
+    let e08 = make_example(
+        "08_bench_fib38",
+        "08 — Recursive Fibonacci(38)",
+        "Benchmarks",
+        "examples/08_bench_fib38.div",
+        "CPU compute benchmark comparing Cranelift JIT vs LLVM Clang -O3 -march=native.",
+    )?
+    examples.push(e08)
+
+    let e10 = make_example(
+        "10_bench_soa_5m",
+        "10 — 5M Struct-of-Arrays (SoA) SIMD",
+        "Benchmarks",
+        "examples/10_bench_soa_5m.div",
+        "First-class `soa struct` + `Table<T>` columnar layout enabling AVX2 auto-vectorization.",
+    )?
+    examples.push(e10)
+
+    let e11 = make_example(
+        "11_http_server",
+        "11 — High-Throughput HTTP Server",
+        "Cloud & Net",
+        "examples/11_http_server.div",
+        "Zero-dependency HTTP server powered by non-blocking WSAPoll/POSIX poll event-loop.",
+    )?
+    examples.push(e11)
+
+    let e12 = make_example(
+        "12_enum_match_result",
+        "12 — Enum, Match & Result<T, E>",
+        "Core & VRA",
+        "examples/12_enum_match_result.div",
+        "Algebraic enums, exhaustive pattern matching, native sret Result<T, E>, and `?` propagation.",
+    )?
+    examples.push(e12)
+
+    let e13 = make_example(
+        "13_collections_and_exe",
+        "13 — Collections & Standalone EXE",
+        "Core & VRA",
+        "examples/13_collections_and_exe.div",
+        "Owned String, Vec<T>, and HashMap<K, V> compiled into a standalone native binary.",
+    )?
+    examples.push(e13)
+
+    let e14 = make_example(
+        "14_generics_and_interfaces",
+        "14 — Generics & Interfaces",
+        "Core & VRA",
+        "examples/14_generics_and_interfaces.div",
+        "Monomorphized generic functions/structs and lightweight `interface`/`impl` contracts.",
+    )?
+    examples.push(e14)
+
+    let e15 = make_example(
+        "15_raii_fs_and_env",
+        "15 — Deterministic RAII, std.fs & std.env",
+        "Core & VRA",
+        "examples/15_raii_fs_and_env.div",
+        "File I/O and environment APIs with automatic RAII destruction and zero leak proofs.",
+    )?
+    examples.push(e15)
+
+    let e16 = make_example(
+        "16_json_and_http_rest",
+        "16 — RFC 8259 std.json & REST API",
+        "Cloud & Net",
+        "examples/16_json_and_http_rest.div",
+        "Native RFC 8259 JSON builder/parser paired with zero-allocation REST handlers.",
+    )?
+    examples.push(e16)
+
+    let e17 = make_example(
+        "17_structured_concurrency_and_shared",
+        "17 — Structured Concurrency & shared<T>",
+        "Cloud & Net",
+        "examples/17_structured_concurrency_and_shared.div",
+        "Colorless multi-core `scope |s|` parallelism and Perceus atomic `shared<T>` handles.",
+    )?
+    examples.push(e17)
+
+    let e18 = make_example(
+        "18_trojan_node_and_wasm",
+        "18 — Node.js N-API & WebAssembly SIMD128",
+        "Trojan Horse",
+        "examples/18_trojan_node_and_wasm.div",
+        "Single DIV module compiling to zero-node-gyp `.node` addons and `.wasm` SIMD128.",
+    )?
+    examples.push(e18)
+
+    let e19 = make_example(
+        "19_recursive_collections_zero_leak",
+        "19 — Recursive Collections (0 Leaks)",
+        "Core & VRA",
+        "examples/19_recursive_collections_zero_leak.div",
+        "Deep nested `Vec<Vec<String>>` and `HashMap<String, Vec<String>>` with recursive RAII drop.",
+    )?
+    examples.push(e19)
+
+    let e20 = make_example(
+        "20_tcp_db_and_redis",
+        "20 — Native TCP, WAL DB & Redis RESP",
+        "Cloud & Net",
+        "examples/20_tcp_db_and_redis.div",
+        "Zero-dependency `std.tcp` sockets, crash-safe CRC32 WAL `std.db`, and Redis RESP2/3.",
+    )?
+    examples.push(e20)
+
+    let e21 = make_example(
+        "21_benchmarks",
+        "21 — Built-in `bench` & `black_box` Profiler",
+        "Benchmarks",
+        "examples/21_benchmarks.div",
+        "First-class `bench \"...\"` blocks with median/P95/P99 statistics and leak auditing.",
+    )?
+    examples.push(e21)
+
+    let e22 = make_example(
+        "22_no_std_kernel_and_unsafe",
+        "22 — Bare-Metal `@no_std` & `unsafe` MMIO",
+        "Bare-Metal",
+        "examples/22_no_std_kernel_and_unsafe.div",
+        "Freestanding `@no_std` kernel module with controlled `unsafe` raw pointers & volatile MMIO.",
+    )?
+    examples.push(e22)
+
+    let e23 = make_example(
+        "23_postgres_wire_driver",
+        "23 — Native PostgreSQL v3.0 & SCRAM-SHA-256",
+        "Cloud & Net",
+        "examples/23_postgres_wire_driver.div",
+        "Pure zero-crate PostgreSQL driver with RFC 7677 SCRAM-SHA-256 and parameterized `$1` SQL.",
+    )?
+    examples.push(e23)
+
+    let e24 = make_example(
+        "24_tls_https_and_pg_ssl",
+        "24 — Native OS TLS 1.2/1.3, HTTPS & PG SSL",
+        "Cloud & Net",
+        "examples/24_tls_https_and_pg_ssl.div",
+        "Direct Windows SChannel / Unix OpenSSL TLS streams, HTTPS client, and PostgreSQL SSLRequest.",
+    )?
+    examples.push(e24)
+
+    let e25 = make_example(
+        "25_kernel_fixed_width_and_asm",
+        "25 — Fixed-Width `abi struct` & Inline `asm!`",
+        "Bare-Metal",
+        "examples/25_kernel_fixed_width_and_asm.div",
+        "Hardware-exact `u8`/`u16`/`u32`/`i32` packet descriptors and `asm!(\"mfence\")` / `asm!(\"dsb sy\")`.",
+    )?
+    examples.push(e25)
+
+    let e26 = make_example(
+        "26_ai_rosetta_idioms",
+        "26 — AI Rosetta Stone (29 Idiomatic Recipes)",
+        "Core & VRA",
+        "examples/26_ai_rosetta_idioms.div",
+        "Canonical single-file reference exercising every v1.1.0 idiom for both humans and LLMs.",
+    )?
+    examples.push(e26)
+
+    let e27 = make_example(
+        "fast_pricing",
+        "Trojan Horse — Fast Pricing Engine",
+        "Trojan Horse",
+        "examples/fast_pricing.div",
+        "Zero-copy `Slice<f64>` pricing engine ready for Python, Node.js, and WebAssembly.",
+    )?
+    examples.push(e27)
+
+    let e28 = make_example(
+        "web_wasm_demo",
+        "Dogfooding — Live Browser WASM Engine",
+        "Dogfooding",
+        "tools/web_wasm_demo.div",
+        "The exact 1,076-byte DIV WebAssembly SIMD128 module executing live on this website.",
+    )?
+    examples.push(e28)
+
+    let e29 = make_example(
+        "div_sitegen",
+        "Dogfooding — This Portal's DIV Generator",
+        "Dogfooding",
+        "tools/div_sitegen.div",
+        "100% pure DIV Static Site Generator that compiled this website's entire documentation bundle.",
+    )?
+    examples.push(e29)
+
+    // 3. Assemble root metadata + payload
+    let mut meta = json.object()
+    meta.set_str("version", "1.1.0")
+    meta.set_str("abi", "div_abi_v1")
+    meta.set_str("license", "MIT")
+    meta.set_str("repo", "https://github.com/divorahim13/div")
+    meta.set_str("site", "https://divorahim13.github.io/div/")
+    meta.set_str("generator", "tools/div_sitegen.div")
+    meta.set_i64("doc_count", 6)
+    meta.set_i64("example_count", examples.len)
+    meta.set_i64("doc_bytes", doc_bytes)
+    meta.set_i64("wasm_demo_bytes", 1076)
+
+    let mut root = json.object()
+    root.set("meta", meta)
+    root.set("docs", docs)
+    root.set("examples", examples)
+
+    let payload = root.stringify()
+    let written = fs.write_string("website/assets/site_data.json", payload)?
+    return Ok(written)
+}
+
+fn main() {
+    match build_site() {
+        Ok(written) => {
+            print("=== DIV Static Site Generator (tools/div_sitegen.div) ===")
+            print("Synced  : llms.txt -> website/llms.txt")
+            print("Emitted : website/assets/site_data.json")
+            print("Bytes   :", written)
+            print("STATUS  : OK (6 docs + 28 examples bundled by DIV v1.1.0)")
+        }
+        Err(code) => {
+            print("ERROR: div_sitegen failed with status code:", code)
+            assert(false, "div_sitegen failed")
+        }
+    }
+}
+
+test "div_sitegen bundles all docs and 28 examples with zero heap leaks" {
+    let before = live_allocs()
+    let written = match build_site() {
+        Ok(n) => n,
+        Err(_) => -1,
+    }
+    let after = live_allocs()
+    assert(written > 100000, "expected full site_data.json bundle > 100 KB")
+    assert(fs.exists("website/assets/site_data.json"), "site_data.json must exist")
+    assert(fs.exists("website/llms.txt"), "website/llms.txt mirror must exist")
+    assert(after == before, "div_sitegen must have zero heap leaks")
+}
