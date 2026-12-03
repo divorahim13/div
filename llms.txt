@@ -1,0 +1,34 @@
+# DIV Programming Language (`div v1.1.0`)
+
+> MIT-licensed compiled systems & backend language: zero GC pauses, memory-safe without Rust `'a` lifetimes (VRA + deterministic RAII auto-drop), Dual-Backend Cranelift 0.138 + LLVM Clang 20 (`--release` AVX2/NEON), first-class `soa struct`, zero-`async` structured `scope |s|`, 0-dep stdlib (`std.http` WSAPoll/poll 314k req/s, `std.tls`, `std.pg` PostgreSQL v3.0), Trojan Horse exports (`--for python|node|wasm|c`), and 0-dep bare-metal `--no-std` ELF64 with `u8/u16/u32/i32` & `asm!`.
+
+- Repository: https://github.com/divorahim13/div
+- Website: https://divorahim13.github.io/div/
+- Releases (Windows / Linux / macOS): https://github.com/divorahim13/div/releases/latest
+- Stable ABI: `div_abi_v1` (frozen)
+
+## Essential AI & Spec Docs
+
+- [DIV for AI Agents & LLMs (DO vs DON'T, Rosetta Stone, Full Stdlib)](https://raw.githubusercontent.com/divorahim13/div/main/docs/DIV_FOR_AI.md): Start here before writing any DIV code — eliminates Rust/Go syntax confusion.
+- [Formal EBNF Grammar](https://raw.githubusercontent.com/divorahim13/div/main/docs/GRAMMAR.ebnf): Complete ~150-line authoritative grammar matching `divc_lexer` & `divc_parser`.
+- [The DIV Book (v1.1.0, 12 Chapters)](https://raw.githubusercontent.com/divorahim13/div/main/docs/THE_DIV_BOOK.md): End-to-end language, VRA memory safety, concurrency, stdlib, interop, and `no_std` guide.
+- [Stable ABI v1 Specification](https://raw.githubusercontent.com/divorahim13/div/main/docs/DIV_ABI_V1.md): Frozen C11 layouts (`u8`/`u16`/`u32`/`i32`/`i64`/`u64`/`f64`), `abi struct`, `Slice<T>`, `DivResult`, and runtime headers.
+
+## Verified Examples (CI-Tested on Windows, Linux, macOS)
+
+- [AI Rosetta Idioms (All Core Features in 1 File)](https://raw.githubusercontent.com/divorahim13/div/main/examples/26_ai_rosetta_idioms.div): VRA `in`/`mut`/`take`, `struct`/`soa struct`/`abi struct`, `enum`/`match`/`Result`+`?`, `interface`/`impl`, `region`, `scope |s|`+`shared<T>`, `Vec`/`HashMap`/`String` (0 leaks), `u8/u16/u32`+`asm!`.
+- [HTTP Zero-Copy Arena Server](https://raw.githubusercontent.com/divorahim13/div/main/examples/11_http_server.div): `std.http` WSAPoll/poll non-blocking event-loop server (`314,357 req/s @ 128 conn`).
+- [Native OS TLS & PostgreSQL SSL](https://raw.githubusercontent.com/divorahim13/div/main/examples/24_tls_https_and_pg_ssl.div): `std.tls` (SChannel/OpenSSL) + `std.pg` (`SCRAM-SHA-256` + `sslmode=require`).
+- [Trojan Horse Node.js & WASM](https://raw.githubusercontent.com/divorahim13/div/main/examples/18_trojan_node_and_wasm.div): `@export(node, wasm, python, c)` zero-copy `Slice<f64>`.
+- [Bare-Metal no_std Fixed-Width & Inline asm!](https://raw.githubusercontent.com/divorahim13/div/main/examples/25_kernel_fixed_width_and_asm.div): `@no_std`, `u8/u16/u32/i32`, volatile MMIO, `unsafe { asm!("mfence") }`.
+
+## Instant Syntax Cheat Sheet (For Any LLM)
+
+1. **No semicolons `;` required. No `&`, `&mut`, `'a` lifetimes, `::`, `::<T>`, or `async`/`await`.**
+2. **Use `.` for imports & static constructors:** `import std.http`, `String.from("hi")`, `Vec.new()`, `HashMap.new()`, `Table.new(16)`.
+3. **Immutability by default & explicit call-site modes:** `let mut x = 0`; calling `fn inc(mut v: i64)` requires `inc(mut x)`; calling `fn drop_it(take s: String)` requires `drop_it(take name)`.
+4. **Primitives:** `i64`, `u64`, `i32`, `u32`, `u16`, `u8`, `f64`, `bool`, `str`, `void`. Owned/generic: `String`, `Vec<T>`, `HashMap<K, V>`, `Table<T>`, `Slice<T>`, `Result<T, E>`, `shared<T>`, `Task<T>`, `json.Value`.
+5. **Errors & Matching:** Return `Result<T, E>` with `Ok(v)` / `Err(e)`, unwrap with `?`, exhaustively `match` enums/ints (include `_ => ...` for ints).
+6. **Memory & Parallelism:** Fast O(1) scratchpad via `region r { let p = @r Struct { ... }; ... }`; parallel work via `scope |s| { let t = s.spawn(|| ...); t.join() }`.
+7. **Low-level:** `unsafe { asm!("mfence"); let p = addr_of(s); ptr_read_u16(p) }` (enforced by `E0310`).
+8. **CLI Verification Loop:** `div check f.div && div fmt f.div && div test f.div && div build f.div --exe --release`.

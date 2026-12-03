@@ -68,6 +68,7 @@ jobs:
           ./${{ matrix.div_bin }} fmt --check examples/22_no_std_kernel_and_unsafe.div
           ./${{ matrix.div_bin }} fmt --check examples/24_tls_https_and_pg_ssl.div
           ./${{ matrix.div_bin }} fmt --check examples/25_kernel_fixed_width_and_asm.div
+          ./${{ matrix.div_bin }} fmt --check examples/26_ai_rosetta_idioms.div
           ./${{ matrix.div_bin }} test examples
 
       - name: Verify freestanding no_std bare-metal ELF64 (0 undefined symbols)

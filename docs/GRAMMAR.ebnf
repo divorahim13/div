@@ -1,0 +1,158 @@
+(* ============================================================================
+   DIV Programming Language — Formal EBNF Grammar (divc v1.1.0 / div_abi_v1)
+   Authoritative reference matching crates/divc_lexer & crates/divc_parser.
+   License: MIT | https://github.com/divorahim13/div
+   ============================================================================ *)
+
+(* --- 1. Lexical Tokens --- *)
+
+(* 30 Reserved Keywords:
+   fn  let  mut  in  take  pub  struct  soa  abi  enum  interface  impl
+   region  scope  shared  comptime  import  return  if  else  while  for
+   match  break  continue  true  false  test  bench  unsafe
+*)
+
+comment       = line_comment | block_comment ;
+line_comment  = "//" , { ? any char except newline ? } ;
+block_comment = "/*" , { ? any char (nested supported) ? } , "*/" ;
+
+ident         = ( letter | "_" ) , { letter | digit | "_" } ;
+int_lit       = dec_lit | hex_lit | bin_lit ;
+dec_lit       = digit , { digit | "_" } ;
+hex_lit       = ( "0x" | "0X" ) , hex_digit , { hex_digit | "_" } ;
+bin_lit       = ( "0b" | "0B" ) , ( "0" | "1" ) , { "0" | "1" | "_" } ;
+float_lit     = digit , { digit | "_" } , "." , digit , { digit | "_" } ;
+string_lit    = '"' , { escape_seq | ? any char except '"' ? } , '"' ;
+escape_seq    = "\" , ( "n" | "r" | "t" | '"' | "\" | "0" ) ;
+
+(* Semicolons `;` are optional statement separators; newlines terminate items/stmts. *)
+
+(* --- 2. Program & Top-Level Items --- *)
+
+program        = { item } ;
+item           = import_decl
+               | test_decl
+               | bench_decl
+               | { attribute } , [ "pub" ] , ( struct_decl | enum_decl | interface_decl | fn_decl )
+               | impl_decl ;
+
+attribute      = "@" , ident , [ "(" , ident , { "," , ident } , [ "," ] , ")" ] ;
+               (* Supported attributes: @export(c, python, node, wasm), @inline, @no_std *)
+
+import_decl    = "import" , path ;
+path           = ident , { "." , ident } ;
+
+struct_decl    = [ "soa" | "abi" ] , "struct" , ident , [ type_params ] ,
+                 "{" , { field_decl , [ "," ] } , "}" ;
+field_decl     = ident , ":" , type_expr ;
+
+enum_decl      = "enum" , ident , [ type_params ] ,
+                 "{" , { variant_decl , [ "," ] } , "}" ;
+variant_decl   = ident , [ "(" , type_expr , { "," , type_expr } , [ "," ] , ")" ] ;
+
+interface_decl = "interface" , ident , "{" , { iface_method } , "}" ;
+iface_method   = "fn" , ident , "(" , [ param_list ] , ")" , [ "->" , type_expr ] ;
+
+impl_decl      = "impl" , [ type_params ] , [ path , "for" ] , type_expr ,
+                 "{" , { { attribute } , [ "pub" ] , fn_decl } , "}" ;
+
+fn_decl        = [ "comptime" ] , "fn" , ident , [ type_params ] ,
+                 "(" , [ param_list ] , ")" , [ "->" , type_expr ] , block ;
+
+type_params    = "<" , type_param , { "," , type_param } , [ "," ] , ">" ;
+type_param     = ident , [ ":" , ident ] ;
+
+param_list     = param , { "," , param } , [ "," ] ;
+param          = [ "in" | "mut" | "take" ] , ( "self" | ident , ":" , type_expr ) ;
+
+test_decl      = "test" , string_lit , block ;
+bench_decl     = "bench" , string_lit , block ;
+
+(* --- 3. Types --- *)
+
+type_expr      = "@" , ident , type_expr                       (* lexical region ref: @req Node *)
+               | "(" , [ type_expr , { "," , type_expr } ] , ")"
+               | path , [ "<" , type_expr , { "," , type_expr } , [ "," ] , ">" ] ;
+
+(* Built-in scalar types:
+   i64, u64, i32, u32, u16, u8, f64, bool, str, void
+   Built-in owned / generic types:
+   String, Vec<T>, HashMap<K, V>, Table<T>, Slice<T>, Result<T, E>, shared<T>, Task<T>, json.Value
+   Built-in stdlib handles:
+   http.Server, http.Request, http.Response, tcp.Listener, tcp.Stream,
+   tls.Stream, db.Store, db.Redis, pg.Client, pg.Rows
+*)
+
+(* --- 4. Blocks & Statements --- *)
+
+block          = "{" , { stmt } , [ expr ] , "}" ;
+
+stmt           = let_stmt
+               | return_stmt
+               | while_stmt
+               | for_stmt
+               | "break" , [ ";" ]
+               | "continue" , [ ";" ]
+               | assign_or_expr_stmt ;
+
+let_stmt       = "let" , pattern , [ ":" , type_expr ] , "=" , expr , [ ";" ] ;
+pattern        = [ "mut" ] , ident
+               | "(" , pattern , { "," , pattern } , [ "," ] , ")" ;
+
+return_stmt    = "return" , [ expr ] , [ ";" ] ;
+while_stmt     = "while" , expr , block ;
+for_stmt       = "for" , ident , "in" , expr , block ;
+
+assign_or_expr_stmt = expr , [ assign_op , expr ] , [ ";" ] ;
+assign_op      = "=" | "+=" | "-=" | "*=" | "/=" ;
+
+(* --- 5. Expressions & Precedence (lowest to highest) --- *)
+
+expr           = range_expr ;
+range_expr     = or_expr , [ ".." , or_expr ] ;
+or_expr        = and_expr , { "||" , and_expr } ;
+and_expr       = cmp_expr , { "&&" , cmp_expr } ;
+cmp_expr       = add_expr , { ( "==" | "!=" | "<" | "<=" | ">" | ">=" ) , add_expr } ;
+add_expr       = mul_expr , { ( "+" | "-" ) , mul_expr } ;
+mul_expr       = unary_expr , { ( "*" | "/" | "%" ) , unary_expr } ;
+
+unary_expr     = ( "-" | "!" ) , unary_expr
+               | "@" , ident , unary_expr                      (* region alloc: @req Node { ... } *)
+               | postfix_expr ;
+
+postfix_expr   = primary_expr , { postfix_op } ;
+postfix_op     = "?"                                           (* Result unwrap/propagate *)
+               | "." , ident                                   (* field / method / enum variant *)
+               | "(" , [ call_args ] , ")"                     (* function / method call *)
+               | "[" , expr , "]"                              (* Slice / Vec index *)
+               | "<" , type_expr , { "," , type_expr } , ">" ; (* generic type args (no turbofish!) *)
+
+call_args      = call_arg , { "," , call_arg } , [ "," ] ;
+call_arg       = [ "in" | "mut" | "take" ] , expr ;
+
+primary_expr   = int_lit | float_lit | string_lit | "true" | "false"
+               | "asm" , "!" , "(" , string_lit , ")"          (* inline asm, requires unsafe {} *)
+               | "unsafe" , block
+               | "region" , ident , block
+               | "scope" , "|" , ident , "|" , block
+               | "||" , expr                                   (* zero-arg closure *)
+               | "|" , [ ident , { "," , ident } ] , "|" , expr
+               | if_expr
+               | match_expr
+               | block
+               | struct_lit
+               | ident
+               | "(" , [ expr , { "," , expr } ] , ")" ;
+
+struct_lit     = path , [ "<" , type_expr , { "," , type_expr } , ">" ] ,
+                 "{" , { field_init , [ "," ] } , "}" ;
+field_init     = ident , ":" , expr ;
+
+if_expr        = "if" , expr , block , [ "else" , ( if_expr | block ) ] ;
+
+match_expr     = "match" , expr , "{" , { match_arm , [ "," ] } , "}" ;
+match_arm      = match_pattern , "=>" , expr ;
+match_pattern  = "_"
+               | [ "-" ] , int_lit
+               | "true" | "false"
+               | path , [ "(" , ident , { "," , ident } , [ "," ] , ")" ] ;

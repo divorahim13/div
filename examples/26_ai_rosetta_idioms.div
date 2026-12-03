@@ -1,0 +1,195 @@
+// Showcase 26: Idiomatic DIV v1.1.0 Rosetta Stone (Human + LLM Training Reference)
+// Covers every core DIV construct in one clean, CI-verified, zero-leak file:
+//   1. VRA explicit `in` / `mut` / `take` ownership (zero `&`, zero `'a` lifetimes)
+//   2. `struct`, `soa struct` (Table<T> SIMD), and C11 `abi struct` (`u8`/`u16`/`u32`/`i32`)
+//   3. Generics, `interface` / `impl`, `enum`, exhaustive `match`, `Result<T, E>` + `?`
+//   4. Lexical O(1) `region` arena & zero-`async` multi-core `scope |s|` + `shared<T>`
+//   5. Deterministic RAII collections (`String`, `Vec`, `HashMap`, `std.json`) & `unsafe` + `asm!`
+//
+// Verify:
+//   div check examples/26_ai_rosetta_idioms.div
+//   div test examples/26_ai_rosetta_idioms.div
+
+import std.json
+
+// 1. Regular struct, columnar `soa struct`, and C11 hardware `abi struct`
+struct Wallet {
+    owner_id: i64,
+    balance: i64,
+}
+
+soa struct LedgerRow {
+    id: i64,
+    amount: f64,
+    active: i64,
+}
+
+abi struct FrameHeader {
+    version: u8,
+    flags: u8,
+    port: u16,
+    seq: u32,
+}
+
+// 2. Generics & lightweight interface (zero turbofish)
+interface Valuable {
+    fn worth(self) -> i64
+}
+
+struct Wrapper<T> {
+    item: T,
+}
+
+impl Valuable for Wallet {
+    fn worth(self) -> i64 {
+        return self.balance
+    }
+}
+
+// 3. Explicit VRA parameter modes: `in` (default), `mut` (exclusive borrow), `take` (move)
+fn credit_wallet(mut w: Wallet, delta: i64) {
+    w.balance += delta
+}
+
+fn measure_and_drop(take label: String) -> i64 {
+    return label.len
+}
+
+// 4. Tagged enum, exhaustive match, and zero-overhead `Result<T, E>` + `?`
+enum Discount {
+    None,
+    Percent(i64),
+    Flat(i64),
+}
+
+fn validate_amount(n: i64) -> Result<i64, i64> {
+    if n < 0 {
+        return Err(400)
+    }
+    return Ok(n)
+}
+
+fn apply_discount(raw: i64, disc: Discount) -> Result<i64, i64> {
+    let base = validate_amount(raw)?
+    let final_price = match disc {
+        Discount.None => base,
+        Discount.Percent(pct) => base - ((base * pct) / 100),
+        Discount.Flat(off) => {
+            if off > base {
+                0
+            } else {
+                base - off
+            }
+        }
+    }
+    return Ok(final_price)
+}
+
+// 5. Lexical O(1) region arena (zero GC, pointers `@scratch` cannot escape)
+fn arena_compute(a: i64, b: i64) -> i64 {
+    return region scratch {
+        let w = @scratch Wallet { owner_id: 1, balance: a + b }
+        w.balance * 2
+    }
+}
+
+// 6. Structured multi-core concurrency (`scope |s|`) + atomic `shared<T>` (zero `async`)
+fn parallel_work() -> i64 {
+    let tag = shared.new(String.from("div-v1.1"))
+    let mut total = 0
+    scope |s| {
+        let t1 = s.spawn(|| {
+                let local_tag = tag.clone()
+                return local_tag.get().len + 10
+            })
+        let t2 = s.spawn(|| {
+                return 24
+            })
+        total = t1.join() + t2.join()
+    }
+    return total
+}
+
+fn run_rosetta_suite() {
+    // Explicit `mut` & `take` + interface method
+    let mut wallet = Wallet { owner_id: 7, balance: 1000 }
+    credit_wallet(mut wallet, 250)
+    assert(wallet.worth() == 1250)
+
+    let wrapped = Wrapper<i64> { item: 42 }
+    assert(wrapped.item == 42)
+
+    let tag = String.from("hello-div")
+    assert(measure_and_drop(take tag) == 9)
+
+    // Enum, match, Result + `?`
+    let discounted = match apply_discount(200, Discount.Percent(15)) {
+        Ok(v) => v,
+        Err(_) => -1,
+    }
+    assert(discounted == 170)
+
+    let bad = match apply_discount(-5, Discount.None) {
+        Ok(_) => 0,
+        Err(code) => code,
+    }
+    assert(bad == 400)
+
+    // Columnar `soa struct` Table<T>
+    let mut ledger: Table<LedgerRow> = Table.new(4)
+    ledger.push(LedgerRow { id: 1, amount: 10.5, active: 1 })
+    ledger.push(LedgerRow { id: 2, amount: 99.0, active: 0 })
+    ledger.push(LedgerRow { id: 3, amount: 20.5, active: 1 })
+    let mut active_sum = 0.0
+    for row in ledger {
+        if row.active != 0 {
+            active_sum += row.amount
+        }
+    }
+    assert(active_sum == 31.0)
+
+    // Region arena + structured concurrency
+    assert(arena_compute(10, 11) == 42)
+    assert(parallel_work() == 42)
+
+    // Deterministic RAII collections + std.json
+    let mut nums: Vec<i64> = Vec.new()
+    nums.push(10)
+    nums.push(32)
+    assert(nums[0] + nums[1] == 42)
+
+    let mut scores: HashMap<String, i64> = HashMap.new()
+    scores.set("div", 100)
+    assert(scores.has("div"))
+    assert(scores.get("div") == 100)
+
+    let mut obj = json.object()
+    obj.set_str("lang", "DIV")
+    obj.set_i64("ver", 110)
+    let encoded = obj.stringify()
+    assert(encoded.contains("\"DIV\""))
+
+    // C11 fixed-width `abi struct` offsets + `unsafe` + inline `asm!`
+    let hdr = FrameHeader {
+        version: 1,
+        flags: 0x0F,
+        port: 8080,
+        seq: 0x12345678,
+    }
+    unsafe {
+        asm!("mfence")
+        let base = addr_of(hdr)
+        assert(ptr_read_u8(base) == 1)
+        assert(ptr_read_u8(base + 1) == 0x0F)
+        assert(ptr_read_u16(base + 2) == 8080)
+        assert(ptr_read_u32(base + 4) == 0x12345678)
+    }
+    // `ledger`, `nums`, `scores`, `obj`, `encoded` all deterministically auto-drop here!
+}
+
+test "rosetta: all DIV v1.1.0 idioms execute accurately with zero heap leaks" {
+    let before = live_allocs()
+    run_rosetta_suite()
+    let after = live_allocs()
+    assert(after == before, "rosetta idioms leaked heap memory!")
+}

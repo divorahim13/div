@@ -3,8 +3,10 @@
 **Fast to compile. Zero GC pauses. Memory-safe without `'a` lifetime syntax. Drop-in native speed for Python, Node.js, WebAssembly, C, Production Cloud Backends (HTTP/TLS/PostgreSQL), and Bare-Metal `no_std`.**
 
 - **License:** MIT ([LICENSE](LICENSE))
+- **Website:** https://divorahim13.github.io/div/
 - **Stable ABI:** Frozen `div_abi_v1` ([docs/DIV_ABI_V1.md](docs/DIV_ABI_V1.md))
 - **Documentation:** *The DIV Book* ([docs/THE_DIV_BOOK.md](docs/THE_DIV_BOOK.md))
+- **AI / LLM Spec:** [llms.txt](llms.txt) · [DIV for AI Agents](docs/DIV_FOR_AI.md) · [Formal EBNF Grammar](docs/GRAMMAR.ebnf) · [AI Rosetta Idioms](examples/26_ai_rosetta_idioms.div)
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 
 ---
