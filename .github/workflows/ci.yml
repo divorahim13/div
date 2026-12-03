@@ -44,11 +44,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang lld llvm
 
+      - name: Install full LLVM Clang on macOS (for wasm32 & bare-metal ELF64 targets)
+        if: runner.os == 'macOS'
+        run: |
+          brew install llvm
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+
+      - name: Build release workspace (0 warnings enforced; builds div_rt shared lib)
+        run: cargo build --release --workspace
+
       - name: Run 14-crate workspace test suite (including divc_fuzz & div_abi_v1)
         run: cargo test --workspace
-
-      - name: Build release workspace (0 warnings enforced)
-        run: cargo build --release --workspace
 
       - name: Verify div version & div doctor
         shell: bash

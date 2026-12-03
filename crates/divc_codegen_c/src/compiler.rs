@@ -26,8 +26,29 @@ impl CompilerKind {
     }
 }
 
-/// Discovers LLVM Clang specifically (required for `--target=wasm32` WebAssembly codegen).
+/// Discovers LLVM Clang specifically (required for `--target=wasm32` WebAssembly & bare-metal codegen).
 pub fn discover_clang_compiler() -> Result<ReleaseCompilerInfo, String> {
+    if let Ok(explicit) = std::env::var("DIV_CLANG") {
+        let p = PathBuf::from(explicit);
+        if let Some(info) = probe_clang(&p) {
+            return Ok(info);
+        }
+    }
+    // On macOS, prefer full Homebrew LLVM (supports wasm32 + ELF64 bare-metal) over Apple Xcode clang.
+    #[cfg(target_os = "macos")]
+    {
+        for candidate in [
+            "/opt/homebrew/opt/llvm/bin/clang",
+            "/usr/local/opt/llvm/bin/clang",
+        ] {
+            let p = Path::new(candidate);
+            if p.exists() {
+                if let Some(info) = probe_clang(p) {
+                    return Ok(info);
+                }
+            }
+        }
+    }
     if let Some(info) = probe_clang(Path::new("clang")) {
         return Ok(info);
     }
@@ -42,7 +63,7 @@ pub fn discover_clang_compiler() -> Result<ReleaseCompilerInfo, String> {
         }
     }
     Err(
-        "WebAssembly (`--for wasm`) requires LLVM `clang` (install LLVM or Visual Studio Clang component)"
+        "WebAssembly (`--for wasm`) requires LLVM `clang` (install LLVM, Homebrew `llvm`, or Visual Studio Clang component)"
             .to_string(),
     )
 }

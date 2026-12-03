@@ -37,7 +37,6 @@ divc_codegen_cranelift = { path = "crates/divc_codegen_cranelift" }
 divc_codegen_c = { path = "crates/divc_codegen_c" }
 divc_fmt = { path = "crates/divc_fmt" }
 divc_lsp = { path = "crates/divc_lsp" }
-divc_fuzz = { path = "crates/divc_fuzz" }
 cranelift-codegen = "0.138"
 cranelift-frontend = "0.138"
 cranelift-jit = "0.138"

@@ -3,6 +3,8 @@ name = "div_cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+authors.workspace = true
+description.workspace = true
 
 [[bin]]
 name = "div"
