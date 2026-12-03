@@ -1,0 +1,56 @@
+// Multi-File DIV v0.2.3 Application!
+// Demonstrates:
+//   - Diamond `import` deduplication (`main` -> `utils.math` & `utils.pricing` -> `utils.math`)
+//   - Cross-module `pub struct`, `pub soa struct`, `pub enum`, `pub fn`, `Result` `?`
+//   - Built-in native test suite (`div test examples/multi_file_app`)
+//   - Standalone executable build (`div build examples/multi_file_app/main.div --exe`)
+
+import utils.math
+import utils.pricing
+
+fn run_checkout(discount_pct: i64) -> Result<i64, i64> {
+    let mut cart: Table<pricing.LineItem> = Table.new(8)
+    cart.push(pricing.LineItem { qty: 2, unit_price: 5000 })
+    cart.push(pricing.LineItem { qty: 3, unit_price: 2000 })
+    // subtotal = 10000 + 6000 = 16000
+
+    let dest = math.Point { x: 3, y: -1 } // manhattan = 4 -> fee = 2000
+    let total = pricing.invoice_total(cart, dest, discount_pct)?
+    cart.free()
+    return Ok(total)
+}
+
+fn main() {
+    let mut banner = String.from("DIV Multi-File App v0.2.3 — ")
+    banner.push_str("Invoice Engine")
+    print(banner)
+    banner.free()
+
+    let final_total = match run_checkout(10) {
+        Ok(v) => v,
+        Err(code) => -code,
+    }
+    let sign_label = match math.classify(final_total) {
+        math.Sign.Positive => "POSITIVE",
+        math.Sign.Zero => "ZERO",
+        math.Sign.Negative => "NEGATIVE",
+    }
+    print("Checkout total (10% off + shipping) =", final_total, "| Sign =", sign_label)
+}
+
+test "full multi-module SoA checkout with 10 percent discount" {
+    // 16000 * 0.90 = 14400, + delivery fee (4 * 500 = 2000) => 16400
+    let total = match run_checkout(10) {
+        Ok(v) => v,
+        Err(e) => -e,
+    }
+    assert(total == 16400, "expected invoice total 16400")
+}
+
+test "checkout propagates Err(400) for invalid discount" {
+    let code = match run_checkout(250) {
+        Ok(v) => v,
+        Err(e) => e,
+    }
+    assert(code == 400, "invalid discount must propagate Err(400)")
+}

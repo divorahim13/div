@@ -1,0 +1,63 @@
+// Contoh 13 (Sprint v0.2.2): Aplikasi DIV Lengkap — String, Vec<T>, HashMap<K, V>,
+// enum/match, Result/?, & region Arena — dikompilasi menjadi `.exe` MANDIRI!
+// Build: `div build examples/13_collections_and_exe.div --exe --out dist`
+// Run  : `.\dist\13_collections_and_exe.exe` (TANPA `div.exe`!)
+
+enum Status {
+    Active,
+    Vip(i64),
+}
+
+fn bonus_points(st: Status) -> i64 {
+    match st {
+        Status.Active => 50,
+        Status.Vip(level) => level * 100,
+    }
+}
+
+fn lookup_bonus(m: HashMap<str, i64>, user: str) -> Result<i64, i64> {
+    if !m.has(user) {
+        return Err(404)
+    }
+    return Ok(m.get(user))
+}
+
+fn main() {
+    // 1. Dynamic String (zero-GC!)
+    let mut title = String.from("DIV Standalone App v0.")
+    title.push_i64(2)
+    title.push_str(" — Running natively without div.exe!")
+    print(title)
+    assert(title.contains("Standalone"))
+
+    // 2. Dynamic Vec<i64>
+    let mut sales: Vec<i64> = Vec.new()
+    for i in 1..6 {
+        sales.push(i * 1000)
+    }
+    sales[0] = 1500
+    let mut total_sales = 0
+    for s in sales {
+        total_sales += s
+    }
+    print("Vec<i64> len =", sales.len, "| total_sales =", total_sales)
+
+    // 3. O(1) HashMap<str, i64> + enum/match + Result
+    let mut points: HashMap<str, i64> = HashMap.new()
+    points.set("divo", bonus_points(Status.Vip(5)))
+    points.set("guest", bonus_points(Status.Active))
+
+    match lookup_bonus(points, "divo") {
+        Ok(p) => print("HashMap['divo'] => Ok:", p),
+        Err(code) => print("HashMap['divo'] => Err:", code),
+    }
+    match lookup_bonus(points, "unknown") {
+        Ok(p) => print("HashMap['unknown'] => Ok:", p),
+        Err(code) => print("HashMap['unknown'] => Err:", code),
+    }
+
+    // Deterministic Zero-GC cleanup
+    title.free()
+    sales.free()
+    points.free()
+}

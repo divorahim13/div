@@ -1,0 +1,10 @@
+[package]
+name = "div_rt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]

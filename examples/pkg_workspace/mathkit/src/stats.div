@@ -1,0 +1,13 @@
+// DIV Package `mathkit.stats` submodule
+
+pub fn percent_of(amount: i64, pct: i64) -> i64 {
+    return (amount * pct) / 100
+}
+
+pub fn weighted_sum(a: i64, wa: i64, b: i64, wb: i64) -> i64 {
+    return a * wa + b * wb
+}
+
+test "mathkit.stats percent_of" {
+    assert(percent_of(20000, 15) == 3000)
+}

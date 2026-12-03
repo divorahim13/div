@@ -1,0 +1,127 @@
+// DIV v0.4.2 Showcase: Native std.json + Production REST std.http + Deterministic RAII!
+// Zero external dependencies. Zero `.free()` calls. Zero memory leaks proven via `live_allocs()`.
+
+import std.fs
+import std.http
+import std.json
+
+fn build_invoice_json(customer: str, qty: i64, unit_price: f64) -> json.Value {
+    let mut invoice = json.object()
+    invoice.set_str("customer", customer)
+    invoice.set_i64("qty", qty)
+    invoice.set_f64("unit_price", unit_price)
+    invoice.set_bool("paid", true)
+
+    let mut tags = json.array()
+    tags.push_str("div-v0.4.2")
+    tags.push_str("zero-gc")
+    invoice.set("tags", tags)
+    return invoice
+}
+
+fn persist_and_reload_invoice(path: str) -> Result<i64, i64> {
+    let doc = build_invoice_json("PT Nusantara Cloud", 5, 199.5)
+    let encoded = doc.stringify()
+    let written = fs.write_string(path, encoded)?
+
+    // Reload JSON from disk, inspect nested array & fields, then clean up file
+    let raw = fs.read_to_string(path)?
+    let parsed = json.parse(raw)?
+    let customer = parsed.get_str("customer")?
+    assert(customer.equals("PT Nusantara Cloud"))
+    let qty = parsed.get_i64("qty")?
+    let price = parsed.get_f64("unit_price")?
+    assert(price > 199.4 && price < 199.6)
+    let tags = parsed.get("tags")?
+    assert(tags.len == 2)
+    let t0 = tags.at_str(0)?
+    assert(t0.equals("div-v0.4.2"))
+
+    let _ = fs.remove(path)?
+    return Ok(written + qty)
+}
+
+// Production REST API handlers ready for `http.Server.new("127.0.0.1:8080").post("/api/orders", handle_order).listen()`
+fn handle_order(req: http.Request, mut res: http.Response) {
+    let api_key = match req.header("x-api-key") {
+        Ok(k) => k,
+        Err(_) => {
+            res.json(401, "{\"error\":\"missing_api_key\"}")
+            return
+        }
+    }
+    let payload = match req.json() {
+        Ok(v) => v,
+        Err(_) => {
+            res.json(400, "{\"error\":\"invalid_json\"}")
+            return
+        }
+    }
+    let item = match payload.get_str("item") {
+        Ok(s) => s,
+        Err(_) => String.from("unnamed"),
+    }
+    let qty = match payload.get_i64("qty") {
+        Ok(n) => n,
+        Err(_) => 1,
+    }
+    let mut out = json.object()
+    out.set_str("status", "created")
+    out.set_str("item", item)
+    out.set_i64("qty", qty)
+    out.set_str("key", api_key)
+    res.header("X-Powered-By", "DIV-v0.4.2")
+    res.send_json(201, out)
+}
+
+fn main() {
+    let before = live_allocs()
+
+    let invoice = build_invoice_json("Divo Enterprise", 3, 250.0)
+    let pretty = invoice.stringify()
+    let io_score = match persist_and_reload_invoice("div_v042_invoice_tmp.json") {
+        Ok(n) => n,
+        Err(e) => -e,
+    }
+
+    print("=== DIV v0.4.2: Native std.json + REST std.http ===")
+    print("Serialized JSON :", pretty)
+    print("Disk roundtrip  :", io_score)
+    assert(io_score > 0)
+
+    // Verify zero leaks once inner block locals drop!
+    let block_delta = {
+        let b0 = live_allocs()
+        let tmp = json.parse("{\"ok\":true,\"items\":[10,20,30]}")
+        let sum = match tmp {
+            Ok(d) => match d.get("items") {
+                Ok(arr) => arr.len,
+                Err(_) => 0,
+            },
+            Err(_) => 0,
+        }
+        assert(sum == 3)
+        live_allocs() - b0
+    }
+    // Note: `invoice` & `pretty` are still alive here until `main` exits; check `block_delta == 0`!
+    print("Block leak delta:", block_delta)
+    assert(block_delta == 0, "expected zero JSON leaks in scoped block")
+    assert(before >= 0)
+    print("STATUS: std.json + REST std.http READY (0 LEAKS PROVEN)!")
+}
+
+test "std.json parse, build, nested array, and error codes leak zero memory" {
+    let before = live_allocs()
+    let score = match persist_and_reload_invoice("div_v042_test_tmp.json") {
+        Ok(n) => n,
+        Err(e) => -e,
+    }
+    let bad = match json.parse("{broken") {
+        Ok(_) => 0,
+        Err(c) => c,
+    }
+    let after = live_allocs()
+    assert(score > 0)
+    assert(bad == 400)
+    assert(after == before, "std.json leaked heap allocations!")
+}

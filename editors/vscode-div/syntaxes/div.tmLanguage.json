@@ -1,0 +1,144 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "DIV",
+  "scopeName": "source.div",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#attributes" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#numbers" },
+    { "include": "#functions" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.div",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.div",
+          "begin": "/\\*",
+          "end": "\\*/",
+          "patterns": [
+            { "include": "#comments" }
+          ]
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.div",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.div",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "attributes": {
+      "patterns": [
+        {
+          "name": "entity.name.tag.region.div",
+          "match": "@[A-Za-z_][A-Za-z0-9_]*"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.div",
+          "match": "\\b(if|else|while|for|in|match|return|break|continue|region|scope|test|bench|unsafe|import)\\b"
+        },
+        {
+          "name": "keyword.declaration.div",
+          "match": "\\b(fn|let|pub|struct|soa|abi|enum|interface|impl|comptime|shared)\\b"
+        },
+        {
+          "name": "storage.modifier.ownership.div",
+          "match": "\\b(mut|take)\\b"
+        },
+        {
+          "name": "constant.language.boolean.div",
+          "match": "\\b(true|false|Ok|Err)\\b"
+        },
+        {
+          "name": "variable.language.self.div",
+          "match": "\\b(self|Self)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "support.type.primitive.div",
+          "match": "\\b(i64|u64|i32|u32|u16|u8|f64|bool|str|void|String|Vec|HashMap|Table|Slice|Result|Task|Error)\\b"
+        },
+        {
+          "name": "entity.name.type.div",
+          "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.div",
+          "match": "\\b0[xX][0-9a-fA-F][0-9a-fA-F_]*\\b"
+        },
+        {
+          "name": "constant.numeric.binary.div",
+          "match": "\\b0[bB][01][01_]*\\b"
+        },
+        {
+          "name": "constant.numeric.float.div",
+          "match": "\\b[0-9][0-9_]*\\.[0-9][0-9_]*\\b"
+        },
+        {
+          "name": "constant.numeric.integer.div",
+          "match": "\\b[0-9][0-9_]*\\b"
+        }
+      ]
+    },
+    "functions": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.div",
+          "match": "\\b(print|assert|now_ms|black_box|addr_of|slice_ptr|ptr_read_u8|ptr_write_u8|ptr_read_u16|ptr_write_u16|ptr_read_u32|ptr_write_u32|ptr_read_u64|ptr_write_u64)\\b(?=\\s*\\()|\\basm!(?=\\s*\\()"
+        },
+        {
+          "name": "entity.name.function.div",
+          "match": "\\b([a-z_][A-Za-z0-9_]*)\\b(?=\\s*(?:<[^>]+>)?\\s*\\()"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.arrow.div",
+          "match": "->|=>"
+        },
+        {
+          "name": "keyword.operator.try.div",
+          "match": "\\?"
+        },
+        {
+          "name": "keyword.operator.range.div",
+          "match": "\\.\\."
+        },
+        {
+          "name": "keyword.operator.comparison.div",
+          "match": "==|!=|<=|>=|<|>|&&|\\|\\|"
+        },
+        {
+          "name": "keyword.operator.assignment.div",
+          "match": "\\+=|-=|\\*=|/=|="
+        }
+      ]
+    }
+  }
+}

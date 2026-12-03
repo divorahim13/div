@@ -1,0 +1,126 @@
+// DIV v0.4.1 Showcase: Deterministic RAII Auto-Drop + Native std.fs & std.env!
+// Zero GC. Zero `.free()` calls needed. Zero memory leaks — proven by `live_allocs()`.
+
+import std.fs
+import std.env
+
+soa struct SensorReading {
+    id: i64,
+    value: f64,
+}
+
+fn consume_label(take label: String) -> i64 {
+    // `label` was transferred via `take` and is auto-dropped when this function exits!
+    return label.len
+}
+
+fn choose_banner(prod: bool) -> String {
+    let a = String.from("DIV-PRODUCTION")
+    let b = String.from("DIV-DEV")
+    // Whichever branch is NOT returned is deterministically freed before returning!
+    if prod {
+        a
+    } else {
+        b
+    }
+}
+
+fn run_file_and_env_demo(file_path: str) -> Result<i64, i64> {
+    let written = fs.write_string(file_path, "DIV v0.4.1 RAII + std.fs\n")?
+    let appended = fs.append_string(file_path, "Zero GC, Zero Leaks!\n")?
+    assert(fs.exists(file_path))
+
+    let content = fs.read_to_string(file_path)?
+    assert(content.contains("Zero GC, Zero Leaks!"))
+    let content_len = content.len
+
+    let removed = fs.remove(file_path)?
+    assert(!fs.exists(file_path))
+
+    // Reading a missing file cleanly returns `Err(404)`
+    let missing_status = match fs.read_to_string(file_path) {
+        Ok(_) => 0,
+        Err(code) => code,
+    }
+    assert(missing_status == 404)
+
+    // Native `std.env`: set, get, cwd, args
+    env.set("DIV_APP_MODE", "production")
+    let mode = env.get("DIV_APP_MODE")?
+    assert(mode.equals("production"))
+
+    let cwd = env.cwd()?
+    assert(cwd.len > 0)
+
+    let argc = env.args_count()
+    assert(argc >= 1)
+
+    return Ok(written + appended + content_len + removed)
+}
+
+fn run_raii_stress_workload() -> i64 {
+    let mut total = 0
+    for i in 0..100 {
+        let mut msg = String.from("batch_")
+        msg.push_i64(i)
+
+        let mut nums: Vec<i64> = Vec.new()
+        nums.push(i)
+        nums.push(i * 2)
+
+        let mut scores: HashMap<str, i64> = HashMap.new()
+        scores.set("score", i + 10)
+
+        let mut readings: Table<SensorReading> = Table.new(4)
+        readings.push(SensorReading { id: i, value: 98.6 })
+
+        total += msg.len + nums.len + scores.get("score") + readings.len
+        // All 4 heap allocations drop automatically in LIFO order here!
+    }
+
+    let moved = String.from("transferred_ownership")
+    total += consume_label(take moved)
+
+    let banner = choose_banner(true)
+    assert(banner.equals("DIV-PRODUCTION"))
+    total += banner.len
+    return total
+}
+
+fn main() {
+    let before = live_allocs()
+    let workload_sum = run_raii_stress_workload()
+    let io_total = match run_file_and_env_demo("div_v041_demo_tmp.txt") {
+        Ok(n) => n,
+        Err(code) => -code,
+    }
+    let after = live_allocs()
+    let leaked = after - before
+
+    print("=== DIV v0.4.1: Deterministic RAII + std.fs & std.env ===")
+    print("RAII stress checksum  :", workload_sum)
+    print("std.fs I/O bytes+ops  :", io_total)
+    print("Live heap allocs delta:", leaked)
+    assert(io_total > 0)
+    assert(leaked == 0, "expected zero leaked heap allocations!")
+    print("STATUS: 0 LEAKS PROVEN!")
+}
+
+test "deterministic RAII frees 100 iterations with zero leaks" {
+    let before = live_allocs()
+    let sum = run_raii_stress_workload()
+    let after = live_allocs()
+    assert(sum > 0)
+    assert(after == before, "RAII stress workload leaked memory")
+}
+
+test "std.fs and std.env roundtrip cleans up with zero leaks" {
+    let before = live_allocs()
+    let res = match run_file_and_env_demo("div_v041_test_tmp.txt") {
+        Ok(n) => n,
+        Err(code) => -code,
+    }
+    let after = live_allocs()
+    assert(res > 0)
+    assert(after == before, "std.fs/std.env pipeline leaked memory")
+}

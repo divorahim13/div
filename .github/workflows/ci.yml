@@ -1,0 +1,83 @@
+name: DIV Multi-OS CI (Windows, Linux, macOS)
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-D warnings"
+
+jobs:
+  test-and-certify:
+    name: ${{ matrix.os }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: x86_64
+            div_bin: target/release/div.exe
+            exe_ext: ".exe"
+          - os: ubuntu-latest
+            arch: x86_64
+            div_bin: target/release/div
+            exe_ext: ""
+          - os: macos-latest
+            arch: aarch64
+            div_bin: target/release/div
+            exe_ext: ""
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install LLVM Clang & LLD on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm
+
+      - name: Run 14-crate workspace test suite (including divc_fuzz & div_abi_v1)
+        run: cargo test --workspace
+
+      - name: Build release workspace (0 warnings enforced)
+        run: cargo build --release --workspace
+
+      - name: Verify div version & div doctor
+        shell: bash
+        run: |
+          ./${{ matrix.div_bin }} version
+          ./${{ matrix.div_bin }} doctor
+
+      - name: Run canonical formatter check & live DIV test suite
+        shell: bash
+        run: |
+          ./${{ matrix.div_bin }} fmt --check examples/22_no_std_kernel_and_unsafe.div
+          ./${{ matrix.div_bin }} fmt --check examples/24_tls_https_and_pg_ssl.div
+          ./${{ matrix.div_bin }} fmt --check examples/25_kernel_fixed_width_and_asm.div
+          ./${{ matrix.div_bin }} test examples
+
+      - name: Verify freestanding no_std bare-metal ELF64 (0 undefined symbols)
+        shell: bash
+        run: |
+          ./${{ matrix.div_bin }} check examples/22_no_std_kernel_and_unsafe.div --no-std
+          ./${{ matrix.div_bin }} check examples/25_kernel_fixed_width_and_asm.div --no-std
+          ./${{ matrix.div_bin }} build examples/25_kernel_fixed_width_and_asm.div --no-std --target x86_64-none -o target/ci_nostd
+          ./${{ matrix.div_bin }} build examples/22_no_std_kernel_and_unsafe.div --no-std --target aarch64-none -o target/ci_nostd_arm64
+          if command -v llvm-nm >/dev/null 2>&1; then
+            UNDEF=$(llvm-nm -u target/ci_nostd/25_kernel_fixed_width_and_asm.o)
+            test -z "$UNDEF" || (echo "Unexpected undefined symbols: $UNDEF" && exit 1)
+          fi
+
+      - name: Build & execute standalone LLVM --release binary (std.tcp + WAL std.db)
+        shell: bash
+        run: |
+          ./${{ matrix.div_bin }} build examples/20_tcp_db_and_redis.div --exe --release -o target/ci_exe
+          ./target/ci_exe/20_tcp_db_and_redis${{ matrix.exe_ext }}

@@ -1,0 +1,88 @@
+// Showcase 23: Native PostgreSQL Wire Protocol v3.0 Driver (`std.pg`) — div 1.1.0-alpha.1
+// Features: Zero external crates, SCRAM-SHA-256 / MD5 / Cleartext / Trust auth,
+// Simple Query ('Q'), Extended SQL-injection-proof `$1` Bind ('P'/'B'/'D'/'E'/'S'),
+// SQL NULL detection, and deterministic RAII Auto-Drop (`0` heap leaks!).
+//
+// Run offline self-tests:
+//   div test examples/23_postgres_wire_driver.div
+// Run against any live PostgreSQL 14/15/16/17 server:
+//   DIV_PG_URL="postgres://user:pass@127.0.0.1:5432/mydb" div run examples/23_postgres_wire_driver.div
+
+import std.pg
+import std.env
+
+fn run_live_pg(url: String) -> Result<i64, i64> {
+    let mut conn = pg.connect(url)?
+    let pong = conn.ping()?
+    assert(pong == 1)
+
+    let inserted = conn.exec("INSERT INTO div_accounts (id, email) VALUES (1, 'cto@acme.dev')")?
+    let updated = conn.exec_param(
+        "UPDATE div_accounts SET email = $1 WHERE id = 1",
+        "founder@divlang.dev",
+    )?
+
+    let rows = conn.query("SELECT id, email, deleted_at FROM div_accounts")?
+    assert(rows.len() >= 1)
+    assert(rows.cols() == 3)
+    assert(rows.col_name(1).equals("email"))
+    assert(rows.get_str(0, 1).equals("founder@divlang.dev"))
+    assert(rows.is_null(0, 2))
+    let uid = rows.get_i64(0, 0)?
+
+    let evil = "'; DROP TABLE div_accounts; --"
+    let prows = conn.query_param("SELECT $1 AS safe_echo", evil)?
+    assert(prows.len() == 1)
+    assert(prows.get_str(0, 0).equals(evil))
+
+    print("PostgreSQL v3.0 live query verified: uid =", uid, "| rows =", rows.len())
+    return Ok(pong + inserted + updated + uid)
+}
+
+fn check_invalid_urls() -> i64 {
+    let before = live_allocs()
+    let bad_err = match pg.connect("not-a-valid-pg-url") {
+        Ok(_) => 0,
+        Err(code) => code,
+    }
+    assert(bad_err == 400)
+
+    let bad_port = match pg.connect("postgres://user:pass@127.0.0.1:99999/db") {
+        Ok(_) => 0,
+        Err(code) => code,
+    }
+    assert(bad_port == 400)
+
+    let after = live_allocs()
+    assert(after == before, "std.pg error path leaked memory!")
+    return bad_err + bad_port
+}
+
+fn main() {
+    let before = live_allocs()
+    match env.get("DIV_PG_URL") {
+        Ok(url) => {
+            let total = match run_live_pg(url) {
+                Ok(v) => v,
+                Err(code) => {
+                    print("PostgreSQL error code:", code)
+                    assert(false, "live PostgreSQL query failed")
+                    0
+                }
+            }
+            print("PostgreSQL live total checksum:", total)
+        }
+        Err(_) => {
+            let sum = check_invalid_urls()
+            print("PostgreSQL offline validation passed (400 + 400 =", sum, ")")
+        }
+    }
+    let after = live_allocs()
+    print("Live heap allocs delta:", after - before)
+    assert(after == before)
+}
+
+test "std.pg rejects malformed connection strings with zero leaks" {
+    let sum = check_invalid_urls()
+    assert(sum == 800)
+}

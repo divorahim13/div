@@ -1,0 +1,16 @@
+// Contoh 01: Dasar Bahasa DIV — Bersih seperti Go/TS, dikompilasi ke kode mesin!
+
+fn fib(n: i64) -> i64 {
+    if n <= 1 {
+        return n
+    }
+    return fib(n - 1) + fib(n - 2)
+}
+
+fn main() {
+    let mut sum = 0
+    for i in 0..10 {
+        sum += fib(i)
+    }
+    print("Hello from DIV! Sum of fib(0..10) =", sum)
+}

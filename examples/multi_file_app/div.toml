@@ -1,0 +1,5 @@
+[package]
+name = "multi_file_app"
+version = "0.2.3"
+edition = "2026"
+license = "MIT"

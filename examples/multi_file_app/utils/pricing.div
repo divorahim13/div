@@ -1,0 +1,54 @@
+// Module `utils.pricing` — Transitive import of `utils.math` + SoA struct + Result!
+import utils.math
+
+pub soa struct LineItem {
+    qty: i64,
+    unit_price: i64,
+}
+
+// Deliberately same private name `clamp_zero` as `utils.math` — zero collision!
+fn clamp_zero(v: i64) -> i64 {
+    if v < 0 { return 0 }
+    return v
+}
+
+pub fn apply_discount(amount: i64, pct: i64) -> Result<i64, i64> {
+    if pct < 0 || pct > 100 {
+        return Err(400)
+    }
+    let discounted = amount - (amount * pct) / 100
+    return Ok(clamp_zero(discounted))
+}
+
+pub fn delivery_fee(dest: math.Point) -> i64 {
+    let dist = math.manhattan(dest)
+    return dist * 500
+}
+
+pub fn invoice_total(items: Table<LineItem>, dest: math.Point, discount_pct: i64) -> Result<i64, i64> {
+    let mut subtotal = 0
+    for row in items {
+        subtotal += row.qty * row.unit_price
+    }
+    let after_disc = apply_discount(subtotal, discount_pct)?
+    return Ok(after_disc + delivery_fee(dest))
+}
+
+test "apply_discount computes percentage and rejects invalid pct" {
+    let ok_val = match apply_discount(10000, 20) {
+        Ok(v) => v,
+        Err(e) => -e,
+    }
+    assert(ok_val == 8000, "20% off 10000 must be 8000")
+
+    let err_code = match apply_discount(10000, 150) {
+        Ok(v) => v,
+        Err(e) => e,
+    }
+    assert(err_code == 400, "invalid discount must return Err(400)")
+}
+
+test "delivery_fee uses cross-module utils.math.manhattan" {
+    let dest = math.Point { x: 2, y: -3 }
+    assert(delivery_fee(dest) == 2500)
+}

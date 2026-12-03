@@ -1,0 +1,67 @@
+// DIV v0.5.2 Showcase: Universal Trojan Horse — 1 DIV file -> Python + Node.js (.node N-API) + WebAssembly (.wasm SIMD128) + C!
+// Build commands:
+//   div build examples/18_trojan_node_and_wasm.div --for node --release --out dist
+//   div build examples/18_trojan_node_and_wasm.div --for wasm --out dist
+//   div build examples/18_trojan_node_and_wasm.div --for python --release --out dist
+
+@export(node, wasm, python, c)
+pub fn fib(n: i64) -> i64 {
+    if n <= 1 {
+        return n
+    }
+    return fib(n - 1) + fib(n - 2)
+}
+
+@export(node, wasm, python, c)
+pub fn sum_discounted_prices(prices: Slice<f64>, discount: f64) -> f64 {
+    let factor = 1.0 - discount
+    let mut total = 0.0
+    for p in prices {
+        total += p * factor
+    }
+    return total
+}
+
+@export(node, wasm, python, c)
+pub fn apply_discount_inplace(mut prices: Slice<f64>, discount: f64) {
+    let factor = 1.0 - discount
+    for i in 0..prices.len {
+        prices[i] *= factor
+    }
+}
+
+@export(node, wasm, python, c)
+pub fn relu_dot_product(a: Slice<f64>, b: Slice<f64>) -> f64 {
+    let n = if a.len < b.len { a.len } else { b.len }
+    let mut acc = 0.0
+    for i in 0..n {
+        let x = a[i]
+        if x > 0.0 {
+            acc += x * b[i]
+        }
+    }
+    return acc
+}
+
+@export(node, wasm, python, c)
+pub fn sum_i64_slice(values: Slice<i64>) -> i64 {
+    let mut total = 0
+    for v in values {
+        total += v
+    }
+    return total
+}
+
+@export(node, wasm, python, c)
+pub fn is_threshold_exceeded(prices: Slice<f64>, limit: f64) -> bool {
+    let mut total = 0.0
+    for p in prices {
+        total += p
+    }
+    return total > limit
+}
+
+test "trojan node/wasm scalar fib works natively" {
+    assert(fib(10) == 55, "fib(10) should be 55")
+    assert(fib(20) == 6765, "fib(20) should be 6765")
+}

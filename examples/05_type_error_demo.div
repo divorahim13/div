@@ -1,0 +1,26 @@
+// Contoh 05: Demo "Polisi Tipe" DIV (Stasiun 3 — divc_sema)
+// File ini SENGAJA memiliki 4 bug tipe/VRA agar kamu bisa melihat pesan error ramah DIV!
+
+struct Counter {
+    val: i64,
+}
+
+fn bump(mut c: Counter) {
+    c.val += 1
+}
+
+fn main() {
+    // Bug 1: Mencoba mengubah variabel immutable (tidak pakai `mut`)
+    let score = 10
+    score = 20
+
+    // Bug 2: Mencampur angka dengan teks tanpa konversi eksplisit
+    let broken = score + "rupiah"
+
+    // Bug 3: Lupa menulis `mut` saat memanggil fungsi yang mengubah data (VRA Rule!)
+    let mut c = Counter { val: 0 }
+    bump(c)
+
+    // Bug 4: Mengalokasi ke region `@ghost` yang tidak sedang aktif
+    let leak = @ghost Counter { val: 99 }
+}

@@ -1,0 +1,52 @@
+// Module `utils.math` — Demonstrates `pub` visibility, structs, enums, and built-in unit tests!
+
+pub struct Point {
+    x: i64,
+    y: i64,
+}
+
+pub enum Sign {
+    Positive,
+    Zero,
+    Negative,
+}
+
+// Private helper (invisible outside `utils.math` — enforced by E0230!)
+fn clamp_zero(v: i64) -> i64 {
+    if v < 0 { return -v }
+    return v
+}
+
+pub fn manhattan(p: Point) -> i64 {
+    return clamp_zero(p.x) + clamp_zero(p.y)
+}
+
+pub fn classify(n: i64) -> Sign {
+    if n > 0 { return Sign.Positive }
+    if n < 0 { return Sign.Negative }
+    return Sign.Zero
+}
+
+test "manhattan handles negative coordinates" {
+    let p = Point { x: -3, y: 4 }
+    assert(manhattan(p) == 7, "|-3| + |4| must equal 7")
+}
+
+test "classify distinguishes positive, zero, and negative" {
+    let a = match classify(42) {
+        Sign.Positive => 1,
+        Sign.Zero => 0,
+        Sign.Negative => -1,
+    }
+    let b = match classify(0) {
+        Sign.Positive => 1,
+        Sign.Zero => 0,
+        Sign.Negative => -1,
+    }
+    let c = match classify(-9) {
+        Sign.Positive => 1,
+        Sign.Zero => 0,
+        Sign.Negative => -1,
+    }
+    assert(a == 1 && b == 0 && c == -1)
+}

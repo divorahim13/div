@@ -1,0 +1,60 @@
+// Benchmark 03: FIRST-CLASS DATA-ORIENTED `soa struct` — 5.000.000 Akun (320 MB), 10x Scan (50 Juta Baris!)
+// Cukup tambah 3 huruf `soa`: DIV menyimpan 8 field dalam kolom terpisah 64-byte aligned.
+// Saat loop hanya membaca `active` & `balance`, 6 kolom lainnya TIDAK PERNAH MASUK CPU CACHE!
+
+soa struct FastAccount {
+    id: i64,
+    tier: i64,
+    region_code: i64,
+    created_at: i64,
+    updated_at: i64,
+    risk_score: f64,
+    balance: f64,
+    active: i64,
+}
+
+fn scan_active_balance(accounts: Table<FastAccount>, fee_rate: f64) -> f64 {
+    let factor = 1.0 - fee_rate
+    let mut total = 0.0
+    for acc in accounts {
+        if acc.active != 0 {
+            total += acc.balance * factor
+        }
+    }
+    return total
+}
+
+fn main() {
+    let n = 5_000_000
+    let mut accounts: Table<FastAccount> = Table.new(n)
+
+    let t_pop0 = now_ms()
+    for i in 0..n {
+        let bal = if i % 4 == 0 { 250.5 } else { 100.25 }
+        accounts.push(FastAccount {
+            id: i,
+            tier: i % 5,
+            region_code: i % 16,
+            created_at: 1700000000 + i,
+            updated_at: 1700001000 + i,
+            risk_score: 0.15,
+            balance: bal,
+            active: i % 2,
+        })
+    }
+    let pop_ms = now_ms() - t_pop0
+
+    // 10 full analytical scan passes = 50,000,000 rows processed!
+    let t_scan0 = now_ms()
+    let mut checksum = 0.0
+    for pass in 0..10 {
+        checksum += scan_active_balance(accounts, 0.05)
+    }
+    let scan_ms = now_ms() - t_scan0
+
+    print("DIV soa struct (5M rows x 10 scans = 50M rows) => checksum =", checksum)
+    print("  Populate 5M rows :", pop_ms, "ms")
+    print("  10x Scan (50M)   :", scan_ms, "ms")
+
+    accounts.free()
+}

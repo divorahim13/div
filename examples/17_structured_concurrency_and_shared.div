@@ -1,0 +1,115 @@
+// DIV v0.4.3 Showcase: Native Multi-Core Structured Concurrency (`scope |s|`),
+// Perceus `shared<T>` Atomic RefCount, & Recursive Struct/Enum RAII Auto-Drop!
+// Zero `async`/`await` coloring. Zero GC. Zero `.free()`. Zero memory leaks!
+
+import std.json
+
+struct WorkerReport {
+    worker_name: String,
+    payload: json.Value,
+    score: i64,
+}
+
+fn heavy_fib(n: i64) -> i64 {
+    if n <= 1 {
+        return n
+    }
+    return heavy_fib(n - 1) + heavy_fib(n - 2)
+}
+
+fn build_report(name: str, val: i64) -> WorkerReport {
+    let mut meta = json.object()
+    meta.set_str("worker", name)
+    meta.set_i64("result", val)
+    return WorkerReport {
+        worker_name: String.from(name),
+        payload: meta,
+        score: val,
+    }
+}
+
+fn run_parallel_pipeline() -> i64 {
+    let config = shared.new(String.from("DIV-MultiCore-v0.4.3"))
+    assert(config.ref_count() == 1)
+    assert(config.is_unique())
+
+    // Spawn 4 concurrent tasks across OS worker threads — NO `async`, NO `await`, NO `'a`!
+    let t0 = now_ms()
+    let total = scope |s| {
+        let t1 = s.spawn(|| {
+                sleep_ms(40)
+                let v = heavy_fib(24)
+                return build_report("alpha", v + config.get().len)
+            })
+        let t2 = s.spawn(|| {
+                sleep_ms(40)
+                let v = heavy_fib(24)
+                return build_report("beta", v + config.get().len)
+            })
+        let t3 = s.spawn(|| {
+                sleep_ms(40)
+                let v = heavy_fib(24)
+                return build_report("gamma", v + config.get().len)
+            })
+        let t4 = s.spawn(|| {
+                sleep_ms(40)
+                let v = heavy_fib(24)
+                return build_report("delta", v + config.get().len)
+            })
+
+        let r1 = t1.join()
+        let r2 = t2.join()
+        let r3 = t3.join()
+        let r4 = t4.join()
+        // Recursive RAII drop automatically frees `worker_name` (String) & `payload` (json.Value)
+        // inside all 4 `WorkerReport` structs when this scope block exits!
+        r1.score + r2.score + r3.score + r4.score
+    }
+    let elapsed_ms = now_ms() - t0
+    print("4 parallel tasks (4x40ms + 4x fib(24)) wall-clock ms:", elapsed_ms)
+    // All 4 child `shared<String>` clones automatically released -> unique again!
+    assert(config.ref_count() == 1)
+    assert(config.is_unique())
+    return total
+}
+
+fn main() {
+    let before = live_allocs()
+    let total = run_parallel_pipeline()
+    let after = live_allocs()
+    let leaked = after - before
+
+    print("=== DIV v0.4.3: Structured Concurrency + Perceus shared<T> ===")
+    print("Parallel combined score:", total)
+    print("Live heap allocs delta :", leaked)
+    // fib(24) = 46368, len("DIV-MultiCore-v0.4.3") = 20 -> 4 * 46388 = 185552
+    assert(total == 185552)
+    assert(leaked == 0, "expected zero memory leaks after multi-core scope!")
+    print("STATUS: FASE v0.4 COMPLETE (MULTI-CORE + 0 LEAKS PROVEN)!")
+}
+
+test "4 parallel scope tasks with shared<String> and WorkerReport leak zero memory" {
+    let before = live_allocs()
+    let total = run_parallel_pipeline()
+    let after = live_allocs()
+    assert(total == 185552)
+    assert(after == before, "multi-core pipeline leaked heap memory!")
+}
+
+test "Perceus shared<T> refcount uniqueness and in-place mutation" {
+    let before = live_allocs()
+    let mut box_s = shared.new(String.from("v1"))
+    assert(box_s.ref_count() == 1)
+    assert(box_s.is_unique())
+    {
+        let alias = box_s.clone()
+        assert(box_s.ref_count() == 2)
+        assert(!box_s.is_unique())
+        assert(alias.get().equals("v1"))
+    }
+    assert(box_s.ref_count() == 1)
+    assert(box_s.is_unique())
+    box_s.set(String.from("v2"))
+    assert(box_s.get().equals("v2"))
+    assert(before >= 0)
+}

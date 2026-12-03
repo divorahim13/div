@@ -1,0 +1,86 @@
+// DIV v0.5.3 Showcase: Recursive Element Drop for `Vec<T>` & `HashMap<K, V>`!
+// Zero GC. Zero `.free()` calls. Zero leaks even with nested containers & overwrites!
+
+fn run_nested_collections_stress() -> i64 {
+    let mut total = 0
+    for i in 0..100 {
+        // 1. Vec<String> with local move, rvalue push, overwrite, borrow loop, and pop
+        let mut tags: Vec<String> = Vec.new()
+        let first = String.from("alpha")
+        tags.push(first)
+        tags.push(String.from("beta"))
+        tags.push(String.from("gamma"))
+
+        // Overwriting slot 0 deterministically drops old "alpha"
+        tags[0] = String.from("ALPHA_V2")
+        assert(tags[0].equals("ALPHA_V2"))
+
+        // Borrowing iteration never double-frees elements
+        for t in tags {
+            total += t.len
+        }
+
+        // Pop transfers ownership back to caller cleanly
+        let popped = tags.pop()
+        assert(popped.equals("gamma"))
+        total += popped.len
+
+        // 2. Nested Vec<Vec<String>> (recursive drop chain!)
+        let mut matrix: Vec<Vec<String>> = Vec.new()
+        let mut row0: Vec<String> = Vec.new()
+        row0.push(String.from("cell_0_0"))
+        row0.push(String.from("cell_0_1"))
+        matrix.push(row0)
+
+        let mut row1: Vec<String> = Vec.new()
+        row1.push(String.from("cell_1_0"))
+        matrix.push(row1)
+        total += matrix.len
+
+        // 3. HashMap<str, String> with key overwrite + borrowed .get()
+        let mut env_cfg: HashMap<str, String> = HashMap.new()
+        env_cfg.set("stage", String.from("staging"))
+        env_cfg.set("stage", String.from("production"))
+        let stage = env_cfg.get("stage")
+        assert(stage.equals("production"))
+        assert(env_cfg.get("stage").equals("production"))
+        total += stage.len
+
+        // 4. HashMap<i64, Vec<String>> nested container + borrowed loop
+        let mut buckets: HashMap<i64, Vec<String>> = HashMap.new()
+        let mut b1: Vec<String> = Vec.new()
+        b1.push(String.from("shard-a"))
+        b1.push(String.from("shard-b"))
+        buckets.set(1, b1)
+        for item in buckets.get(1) {
+            total += item.len
+        }
+
+        if i == 0 {
+            assert(live_allocs() >= 10)
+        }
+    }
+    return total
+}
+
+fn main() {
+    let before = live_allocs()
+    let score = run_nested_collections_stress()
+    let after = live_allocs()
+    let leaked = after - before
+
+    print("=== DIV v0.5.3: Recursive Vec/HashMap Element Drop ===")
+    print("100x nested collections score :", score)
+    print("Live heap allocs delta        :", leaked)
+    assert(score > 0)
+    assert(leaked == 0, "recursive collection drop leaked heap memory!")
+    print("STATUS: FASE v0.5 COMPLETE (0 LEAKS PROVEN)!")
+}
+
+test "nested Vec<Vec<String>> and HashMap<i64, Vec<String>> leak zero memory" {
+    let before = live_allocs()
+    let score = run_nested_collections_stress()
+    let after = live_allocs()
+    assert(score > 0)
+    assert(after == before, "recursive collection drop leaked heap memory!")
+}

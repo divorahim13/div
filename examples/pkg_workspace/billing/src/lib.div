@@ -1,0 +1,19 @@
+// DIV Package `billing` v0.2.0 — depends transitively on `mathkit`
+
+import mathkit
+import mathkit.stats
+
+pub fn compute_invoice_total(subtotal: i64, discount_pct: i64, tax_pct: i64) -> i64 {
+    let safe_disc = mathkit.clamp(discount_pct, 0, 50)
+    let disc = stats.percent_of(subtotal, safe_disc)
+    let after_disc = mathkit.max_i64(subtotal - disc, 0)
+    let tax = stats.percent_of(after_disc, tax_pct)
+    return after_disc + tax
+}
+
+test "billing compute_invoice_total clamps discount and applies tax" {
+    // 20000 - 15% = 17000; + 10% tax = 18700
+    assert(compute_invoice_total(20000, 15, 10) == 18700)
+    // Excessive 90% discount is clamped to 50% -> 10000 + 10% = 11000
+    assert(compute_invoice_total(20000, 90, 10) == 11000)
+}

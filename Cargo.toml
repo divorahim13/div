@@ -1,0 +1,46 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/divc_span",
+    "crates/divc_lexer",
+    "crates/divc_parser",
+    "crates/divc_pkg",
+    "crates/divc_modules",
+    "crates/divc_sema",
+    "crates/divc_vra",
+    "crates/div_rt",
+    "crates/divc_codegen_cranelift",
+    "crates/divc_codegen_c",
+    "crates/divc_fmt",
+    "crates/divc_lsp",
+    "crates/divc_fuzz",
+    "crates/div_cli",
+]
+
+[workspace.package]
+version = "1.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Divo & DIV Language Contributors"]
+description = "The DIV programming language compiler — faster than Rust, simpler than Go, zero-friction memory safety."
+
+[workspace.dependencies]
+divc_span = { path = "crates/divc_span" }
+divc_lexer = { path = "crates/divc_lexer" }
+divc_parser = { path = "crates/divc_parser" }
+divc_pkg = { path = "crates/divc_pkg" }
+divc_modules = { path = "crates/divc_modules" }
+divc_sema = { path = "crates/divc_sema" }
+divc_vra = { path = "crates/divc_vra" }
+div_rt = { path = "crates/div_rt" }
+divc_codegen_cranelift = { path = "crates/divc_codegen_cranelift" }
+divc_codegen_c = { path = "crates/divc_codegen_c" }
+divc_fmt = { path = "crates/divc_fmt" }
+divc_lsp = { path = "crates/divc_lsp" }
+divc_fuzz = { path = "crates/divc_fuzz" }
+cranelift-codegen = "0.138"
+cranelift-frontend = "0.138"
+cranelift-jit = "0.138"
+cranelift-object = "0.138"
+cranelift-module = "0.138"
+cranelift-native = "0.138"

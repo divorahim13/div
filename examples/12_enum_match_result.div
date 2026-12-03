@@ -1,0 +1,53 @@
+// Contoh 12 (Sprint v0.2.1): Algebraic Data Types (`enum`), Exhaustive `match`,
+// & Native Zero-Exception `Result<T, E>` + operator `?` (via `sret` tanpa heap allocation!)
+
+enum Shape {
+    Point,
+    Circle(f64),
+    Rect(f64, f64),
+}
+
+fn make_rect(w: f64, h: f64) -> Shape {
+    return Shape.Rect(w, h)
+}
+
+fn area(s: Shape) -> f64 {
+    match s {
+        Shape.Point => 0.0,
+        Shape.Circle(r) => 3.14159265 * r * r,
+        Shape.Rect(w, h) => w * h,
+    }
+}
+
+fn safe_divide(a: i64, b: i64) -> Result<i64, i64> {
+    if b == 0 {
+        return Err(400)
+    }
+    return Ok(a / b)
+}
+
+fn compute_score(x: i64, y: i64) -> Result<i64, i64> {
+    // Operator `?` native: kalau `Err(400)`, langsung early-return tanpa exception!
+    let q = safe_divide(x, y)?
+    return Ok(q * 10 + 5)
+}
+
+fn main() {
+    let p = Shape.Point
+    let c = Shape.Circle(10.0)
+    let r = make_rect(6.0, 7.0)
+
+    print("Area Point  =", area(p))
+    print("Area Circle =", area(c))
+    print("Area Rect   =", area(r))
+
+    match compute_score(100, 5) {
+        Ok(v) => print("compute_score(100, 5)  => Ok:", v),
+        Err(code) => print("compute_score(100, 5)  => Err:", code),
+    }
+
+    match compute_score(100, 0) {
+        Ok(v) => print("compute_score(100, 0)  => Ok:", v),
+        Err(code) => print("compute_score(100, 0)  => Err:", code),
+    }
+}

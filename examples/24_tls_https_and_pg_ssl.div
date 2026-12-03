@@ -1,0 +1,140 @@
+// Showcase 24: Native OS TLS 1.2/1.3 (`std.tls`) & PostgreSQL `sslmode=require` (div 1.1.0)
+// Features: Zero external crates — Windows SChannel SSPI (`secur32.dll`) / Unix OpenSSL (`libssl`),
+// encrypted `tls.Stream` client sockets, HTTPS GET/POST, PostgreSQL `SSLRequest` wire upgrade,
+// and deterministic RAII Auto-Drop (`0` heap leaks!).
+//
+// Run offline self-tests:
+//   div test examples/24_tls_https_and_pg_ssl.div
+// Run live TLS + HTTPS + PostgreSQL TLS verification:
+//   DIV_TLS_CFG='{"host":"localhost","port":18443}' DIV_HTTPS_URL="https://localhost:18444/api/health" DIV_PG_SSL_URL="postgres://div:divpass@localhost:18445/prod?sslmode=require-insecure" div run examples/24_tls_https_and_pg_ssl.div
+
+import std.tls
+import std.pg
+import std.json
+import std.env
+
+fn run_live_tls_socket(cfg_json: String) -> Result<i64, i64> {
+    let cfg = json.parse(cfg_json)?
+    let host = cfg.get_str("host")?
+    let port = cfg.get_i64("port")?
+    let mut stream = tls.connect_insecure(host, port)?
+    let sent = stream.write("PING_TLS_DIV_1_1\n")?
+    let reply = stream.read_line()?
+    assert(reply.equals("PONG_TLS_DIV_1_1"))
+    print("TLS 1.2/1.3 encrypted socket echo OK:", reply, "| bytes:", sent)
+    return Ok(sent)
+}
+
+fn run_live_https(url: String) -> Result<i64, i64> {
+    // 1. Strict Root CA mode MUST reject self-signed local certificates!
+    let strict_err = match tls.https_get(url) {
+        Ok(_) => 0,
+        Err(code) => code,
+    }
+    assert(strict_err == 526, "strict TLS mode failed to reject untrusted self-signed cert!")
+
+    // 2. Explicit dev insecure mode decrypts and parses exact clean JSON body
+    let body = tls.https_get_insecure(url)?
+    let parsed = json.parse(body)?
+    let status = parsed.get_str("status")?
+    assert(status.equals("div-tls-ok"))
+    print("HTTPS strict CA rejected self-signed (code:", strict_err, ") & insecure JSON OK:", status, "| bytes:", body.len)
+    return Ok(body.len)
+}
+
+fn run_live_pg_ssl(url: String) -> Result<i64, i64> {
+    let mut conn = pg.connect(url)?
+    let pong = conn.ping()?
+    assert(pong == 1)
+    let rows = conn.query_param("SELECT $1 AS tls_msg", "pg-over-tls-1.3")?
+    assert(rows.len() == 1)
+    assert(rows.get_str(0, 0).equals("pg-over-tls-1.3"))
+    print("PostgreSQL SSLRequest -> TLS -> SCRAM-SHA-256 verified:", rows.get_str(0, 0))
+    return Ok(pong + rows.len())
+}
+
+fn check_offline_tls_validation() -> i64 {
+    let before = live_allocs()
+    let non_https = match tls.https_get("http://insecure.example.com/") {
+        Ok(_) => 0,
+        Err(code) => code,
+    }
+    assert(non_https == 400)
+
+    let bad_pg_ssl = match pg.connect("postgres://user:pass@127.0.0.1:5432/db?sslmode=bogus") {
+        Ok(_) => 0,
+        Err(code) => code,
+    }
+    assert(bad_pg_ssl == 400)
+
+    let after = live_allocs()
+    assert(after == before, "std.tls / std.pg validation path leaked heap handles!")
+    return non_https + bad_pg_ssl
+}
+
+fn main() {
+    let before = live_allocs()
+    let mut ran_live = false
+
+    match env.get("DIV_TLS_CFG") {
+        Ok(cfg_json) => {
+            ran_live = true
+            let sent = match run_live_tls_socket(cfg_json) {
+                Ok(n) => n,
+                Err(code) => {
+                    print("TLS socket failed with code:", code)
+                    assert(false, "live TLS socket handshake/echo failed")
+                    0
+                }
+            }
+            assert(sent > 0)
+        }
+        Err(_) => {}
+    }
+
+    match env.get("DIV_HTTPS_URL") {
+        Ok(url) => {
+            ran_live = true
+            let blen = match run_live_https(url) {
+                Ok(n) => n,
+                Err(code) => {
+                    print("HTTPS GET failed with code:", code)
+                    assert(false, "live HTTPS GET failed")
+                    0
+                }
+            }
+            assert(blen > 0)
+        }
+        Err(_) => {}
+    }
+
+    match env.get("DIV_PG_SSL_URL") {
+        Ok(pg_url) => {
+            ran_live = true
+            let total = match run_live_pg_ssl(pg_url) {
+                Ok(v) => v,
+                Err(code) => {
+                    print("PostgreSQL TLS failed with code:", code)
+                    assert(false, "live PostgreSQL TLS query failed")
+                    0
+                }
+            }
+            assert(total == 2)
+        }
+        Err(_) => {}
+    }
+
+    if !ran_live {
+        let sum = check_offline_tls_validation()
+        print("TLS + PostgreSQL sslmode offline validation passed (400 + 400 =", sum, ")")
+    }
+
+    let after = live_allocs()
+    print("Live heap allocs delta:", after - before)
+    assert(after == before, "std.tls live session leaked heap memory!")
+}
+
+test "std.tls rejects non-https URLs and invalid pg sslmode with zero leaks" {
+    let sum = check_offline_tls_validation()
+    assert(sum == 800)
+}

@@ -1,0 +1,39 @@
+// Contoh 11: Killer Demo #3 — DIV Zero-Copy + Arena-per-Request REST API Server!
+// Perhatikan: TIDAK ADA `async`, TIDAK ADA `.await`, TIDAK ADA lifetime `'a`!
+// Jalankan: `div run examples/11_http_server.div` lalu buka http://127.0.0.1:8080/health
+
+import std.http
+
+struct LineItem {
+    qty: i64,
+    unit: i64,
+}
+
+fn handle_health(req: http.Request, mut res: http.Response) {
+    res.json(200, "{\"status\":\"ok\",\"engine\":\"DIV v0.1 Zero-Copy Arena\"}")
+}
+
+fn handle_price(req: http.Request, mut res: http.Response) {
+    let qty = req.query_i64("qty")
+    let unit = req.query_i64("unit")
+
+    // Alokasi struct di Lexical Arena `req_arena` -> dibersihkan O(1) begitu selesai!
+    let total = region req_arena {
+        let item = @req_arena LineItem {
+            qty: qty,
+            unit: unit,
+        }
+        item.qty * item.unit
+    }
+
+    res.json_i64(200, "total", total)
+}
+
+fn main() {
+    let server = http.Server.new("127.0.0.1:18080")
+        .get("/health", handle_health)
+        .get("/price", handle_price)
+
+    print("DIV Zero-Copy HTTP Server listening on http://127.0.0.1:18080")
+    server.listen()
+}

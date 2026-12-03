@@ -1,0 +1,57 @@
+// Contoh 02: Senjata Utama DIV — Model Memori VRA + Region Arena O(1) + Structured Concurrency!
+// Perhatikan: TIDAK ADA `async`, TIDAK ADA `.await`, TIDAK ADA lifetime `'a`!
+
+import std.http
+import std.json
+import std.db
+
+struct User {
+    id: u64,
+    name: str,
+}
+
+struct Order {
+    id: u64,
+    amount: f64,
+}
+
+struct OrderSummary {
+    user_id: u64,
+    user_name: str,
+    total_spent: f64,
+}
+
+fn fetch_user(user_id: u64) -> Result<User, Error> {
+    db.query_user(user_id)
+}
+
+fn fetch_orders(user_id: u64) -> Result<Slice<Order>, Error> {
+    db.query_orders(user_id)
+}
+
+fn handle_order(req: http.Request, mut res: http.Response) -> Result<void, Error> {
+    let user_id = req.param_u64("id")?
+
+    region req_arena {
+        // Structured Concurrency: 2 panggilan jaringan jalan paralel tanpa Arc/Mutex/'static!
+        let (user, orders) = scope |s| {
+            let t1 = s.spawn(|| fetch_user(user_id))
+            let t2 = s.spawn(|| fetch_orders(user_id))
+            (t1.join()?, t2.join()?)
+        }
+
+        let mut total = 0.0
+        for o in orders {
+            total += o.amount
+        }
+
+        // Dialokasikan di arena `req_arena` -> dibersihkan O(1) begitu blok selesai!
+        let summary = @req_arena OrderSummary {
+            user_id: user.id,
+            user_name: user.name,
+            total_spent: total,
+        }
+
+        res.json(200, summary)
+    }
+}

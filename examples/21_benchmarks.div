@@ -1,0 +1,95 @@
+import std.json
+
+soa struct OrderRow {
+    id: i64,
+    price: f64,
+    tax: f64,
+    active: bool,
+}
+
+struct ArenaNode {
+    a: i64,
+    b: i64,
+}
+
+fn fib(n: i64) -> i64 {
+    if n <= 1 {
+        return n
+    }
+    return fib(n - 1) + fib(n - 2)
+}
+
+fn scan_soa_columnar(n: i64) -> f64 {
+    let mut tbl: Table<OrderRow> = Table.new(n)
+    for i in 0..n {
+        tbl.push(OrderRow { id: i, price: 100.0, tax: 0.1, active: true })
+    }
+    let mut sum = 0.0
+    for row in tbl {
+        sum += row.price * 0.9
+    }
+    return sum
+}
+
+fn arena_bump_10k() -> i64 {
+    let mut acc = 0
+    region r {
+        for i in 0..10_000 {
+            let node = @r ArenaNode { a: i, b: i + 1 }
+            acc += node.a
+        }
+    }
+    return acc
+}
+
+fn json_parse_and_stringify() -> i64 {
+    let raw = "{\"lang\":\"DIV\",\"version\":83,\"fast\":true,\"scores\":[10,20,30]}"
+    let total = match json.parse(raw) {
+        Ok(doc) => {
+            let v = match doc.get_i64("version") {
+                Ok(n) => n,
+                Err(_) => 0,
+            }
+            let out = doc.stringify()
+            v + out.len
+        }
+        Err(_) => -1,
+    }
+    return total
+}
+
+bench "fib(28) recursive" {
+    let v = black_box(fib(28))
+    assert(v == 317811)
+}
+
+bench "soa 100k columnar scan" {
+    let total = black_box(scan_soa_columnar(100_000))
+    assert(total > 8_999_999.0)
+}
+
+bench "region arena 10k nodes O(1) reset" {
+    let acc = black_box(arena_bump_10k())
+    assert(acc == 49_995_000)
+}
+
+bench "std.json parse + stringify" {
+    let n = black_box(json_parse_and_stringify())
+    assert(n > 83)
+}
+
+test "all benchmark kernels compute exact expected values with zero leaks" {
+    let before = live_allocs()
+    assert(fib(28) == 317811)
+    assert(scan_soa_columnar(1_000) == 90_000.0)
+    assert(arena_bump_10k() == 49_995_000)
+    assert(json_parse_and_stringify() > 83)
+    let after = live_allocs()
+    assert(after == before)
+}
+
+fn main() {
+    print("Run `div bench examples/21_benchmarks.div --compare` to profile Cranelift vs LLVM -O3!")
+    print("fib(28) =", fib(28))
+    print("arena_bump_10k =", arena_bump_10k())
+}

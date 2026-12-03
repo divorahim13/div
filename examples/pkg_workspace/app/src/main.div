@@ -1,0 +1,27 @@
+// DIV v0.8.1 Showcase: Cross-Package App powered by `div pkg` + SHA-256 `div.lock`!
+// Commands:
+//   div pkg install --dir examples/pkg_workspace/app
+//   div pkg tree    --dir examples/pkg_workspace/app
+//   div pkg verify  --dir examples/pkg_workspace/app
+//   div run         examples/pkg_workspace/app/src/main.div
+//   div build       examples/pkg_workspace/app/src/main.div --exe --release
+
+import billing
+import mathkit.stats
+
+fn main() {
+    let gross = stats.weighted_sum(5, 2500, 3, 2500)
+    let grand_total = billing.compute_invoice_total(gross, 15, 10)
+    print("=== DIV v0.8.1: Multi-Package App (`div pkg`) ===")
+    print("Gross subtotal (mathkit.stats) :", gross)
+    print("Final invoice (billing + tax)  :", grand_total)
+    assert(gross == 20000)
+    assert(grand_total == 18700)
+    print("STATUS: 3-PACKAGE BUILD & EXECUTION VERIFIED!")
+}
+
+test "checkout_app resolves transitive billing -> mathkit packages" {
+    let gross = stats.weighted_sum(5, 2500, 3, 2500)
+    assert(gross == 20000)
+    assert(billing.compute_invoice_total(gross, 15, 10) == 18700)
+}

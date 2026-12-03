@@ -1,0 +1,6 @@
+// Contoh 04: Demo Pesan Error Ramah DIV
+// Programmer Rust kadang lupa dan menulis `&User` — lihat bagaimana DIV membantu mereka!
+
+fn greet(user: &User) {
+    print(user.name)
+}

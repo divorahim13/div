@@ -1,0 +1,20 @@
+// Contoh 03: Trojan Horse Interop (`@export`) + Data-Oriented Design (`soa struct`)!
+// Target: `div build examples/03_trojan_python.div --for python` -> 50x-100x lebih cepat dari Python!
+
+soa struct FastAccount {
+    id: u64,
+    balance: f64,
+    active: bool,
+}
+
+@export(python, node, c)
+pub fn total_active_balance(accounts: Table<FastAccount>, fee_rate: f64) -> f64 {
+    let factor = 1.0 - fee_rate
+    let mut total = 0.0
+    for acc in accounts {
+        if acc.active {
+            total += acc.balance * factor
+        }
+    }
+    return total
+}

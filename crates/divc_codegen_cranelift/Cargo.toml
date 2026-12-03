@@ -1,0 +1,21 @@
+[package]
+name = "divc_codegen_cranelift"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+divc_span.workspace = true
+divc_parser.workspace = true
+divc_sema.workspace = true
+div_rt.workspace = true
+cranelift-codegen.workspace = true
+cranelift-frontend.workspace = true
+cranelift-jit.workspace = true
+cranelift-object.workspace = true
+cranelift-module.workspace = true
+cranelift-native.workspace = true
+
+[dev-dependencies]
+divc_lexer.workspace = true
+divc_vra.workspace = true

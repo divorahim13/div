@@ -1,0 +1,10 @@
+[package]
+name = "checkout_app"
+version = "1.0.0"
+edition = "2026"
+license = "MIT"
+description = "Multi-package DIV application showcasing div pkg + SHA-256 div.lock"
+
+[dependencies]
+billing = { path = "../billing", version = "0.2.0" }
+mathkit = { path = "../mathkit", version = "0.1.0" }

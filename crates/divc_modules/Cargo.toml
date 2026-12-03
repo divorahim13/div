@@ -1,0 +1,16 @@
+[package]
+name = "divc_modules"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+divc_span.workspace = true
+divc_lexer.workspace = true
+divc_parser.workspace = true
+divc_pkg.workspace = true
+
+[dev-dependencies]
+divc_sema.workspace = true
+divc_vra.workspace = true
+divc_codegen_cranelift.workspace = true

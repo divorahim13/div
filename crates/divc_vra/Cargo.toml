@@ -1,0 +1,13 @@
+[package]
+name = "divc_vra"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+divc_span.workspace = true
+divc_parser.workspace = true
+divc_sema.workspace = true
+
+[dev-dependencies]
+divc_lexer.workspace = true

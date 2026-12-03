@@ -1,0 +1,35 @@
+// Contoh 09: SENJATA TROJAN HORSE DIV — Zero-Copy Native Python Accelerator!
+// Kompilasi 1 perintah:
+//   div build examples/09_trojan_pricing.div --for python --out dist
+// Hasil: `dist/fast_pricing.dll` + `dist/fast_pricing.py` + `dist/fast_pricing.h`!
+
+@export(python, c)
+pub fn sum_discounted_prices(prices: Slice<f64>, discount: f64) -> f64 {
+    let factor = 1.0 - discount
+    let mut total = 0.0
+    for p in prices {
+        total += p * factor
+    }
+    return total
+}
+
+@export(python, c)
+pub fn apply_discount_inplace(mut prices: Slice<f64>, discount: f64) {
+    let factor = 1.0 - discount
+    for i in 0..prices.len {
+        prices[i] *= factor
+    }
+}
+
+@export(python, c)
+pub fn relu_dot_product(a: Slice<f64>, b: Slice<f64>) -> f64 {
+    let n = if a.len < b.len { a.len } else { b.len }
+    let mut acc = 0.0
+    for i in 0..n {
+        let x = a[i]
+        if x > 0.0 {
+            acc += x * b[i]
+        }
+    }
+    return acc
+}

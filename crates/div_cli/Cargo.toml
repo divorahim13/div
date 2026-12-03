@@ -1,0 +1,23 @@
+[package]
+name = "div_cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "div"
+path = "src/main.rs"
+
+[dependencies]
+div_rt.workspace = true
+divc_span.workspace = true
+divc_lexer.workspace = true
+divc_parser.workspace = true
+divc_pkg.workspace = true
+divc_modules.workspace = true
+divc_sema.workspace = true
+divc_vra.workspace = true
+divc_codegen_cranelift.workspace = true
+divc_codegen_c.workspace = true
+divc_fmt.workspace = true
+divc_lsp.workspace = true

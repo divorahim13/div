@@ -1,0 +1,104 @@
+// Showcase 22: True Freestanding `no_std` Bare-Metal & Controlled `unsafe` MMIO (div 0.9.2)
+// Compile bare-metal ELF64 (0 libc, 0 div_rt_*):
+//   div check examples/22_no_std_kernel_and_unsafe.div --no-std
+//   div build examples/22_no_std_kernel_and_unsafe.div --no-std --target x86_64-none --emit-c
+//   div build examples/22_no_std_kernel_and_unsafe.div --no-std --target aarch64-none
+// Run live hardware-register simulation tests on host CPU:
+//   div test examples/22_no_std_kernel_and_unsafe.div
+
+abi struct UartRegs {
+    control: u64,
+    status: u64,
+    tx_data: u64,
+    rx_data: u64,
+}
+
+abi struct VgaBuffer {
+    slot0: u64,
+    slot1: u64,
+}
+
+// Bare-metal VGA text-mode writer (e.g. physical 0xB8000 on x86_64 BIOS/UEFI)
+// Each VGA cell is 2 bytes: [ascii_byte, color_attr_byte].
+@no_std
+@export(c)
+pub fn vga_write_cell(vga_base: u64, cell_index: u64, ascii: u64, color_attr: u64) {
+    assert(vga_base != 0)
+    let byte_offset = cell_index * 2
+    unsafe {
+        ptr_write_u8(vga_base + byte_offset, ascii)
+        ptr_write_u8(vga_base + byte_offset + 1, color_attr)
+    }
+}
+
+// Volatile MMIO UART register initializer + TX write using hex & binary masks
+@no_std
+@export(c)
+pub fn uart_init_and_tx(mmio_base: u64, baud_div: u64, payload: u64) -> u64 {
+    assert(mmio_base != 0)
+    let ctrl_flags: u64 = 0b1010_0101
+    unsafe {
+        ptr_write_u64(mmio_base, ctrl_flags + baud_div)
+        ptr_write_u64(mmio_base + 8, 0x0000_0001)
+        ptr_write_u64(mmio_base + 16, payload)
+        ptr_write_u64(mmio_base + 24, 0xCAFE_BABE)
+        let ctrl = ptr_read_u64(mmio_base)
+        let stat_lo = ptr_read_u8(mmio_base + 8)
+        let tx = ptr_read_u64(mmio_base + 16)
+        return ctrl + stat_lo + tx
+    }
+}
+
+// Zero-allocation DMA ring buffer checksum via raw slice base pointer + volatile loads
+@no_std
+@export(c)
+pub fn dma_ring_checksum(frames: Slice<u64>) -> u64 {
+    assert(frames.len >= 0)
+    let base = unsafe { slice_ptr(frames) }
+    let mut acc: u64 = 0x1000
+    for i in 0..frames.len {
+        let word = unsafe { ptr_read_u64(base + (i * 8)) }
+        acc = acc + word
+    }
+    return acc
+}
+
+test "bare-metal VGA volatile byte-level cell writes" {
+    let mut vga = VgaBuffer { slot0: 0, slot1: 0 }
+    let base = unsafe { addr_of(vga) }
+
+    // Write "DIV" with bright green-on-black attribute (0x0A)
+    vga_write_cell(base, 0, 0x44, 0x0A)
+    vga_write_cell(base, 1, 0x49, 0x0A)
+    vga_write_cell(base, 2, 0x56, 0x0A)
+
+    let c0 = unsafe { ptr_read_u8(base) }
+    let a0 = unsafe { ptr_read_u8(base + 1) }
+    let c1 = unsafe { ptr_read_u8(base + 2) }
+    let c2 = unsafe { ptr_read_u8(base + 4) }
+    let a2 = unsafe { ptr_read_u8(base + 5) }
+
+    assert(c0 == 68)
+    assert(a0 == 10)
+    assert(c1 == 73)
+    assert(c2 == 86)
+    assert(a2 == 10)
+}
+
+test "volatile MMIO UART registers with hex and binary literals" {
+    let mut regs = UartRegs {
+        control: 0,
+        status: 0,
+        tx_data: 0,
+        rx_data: 0,
+    }
+    let base = unsafe { addr_of(regs) }
+    let total = uart_init_and_tx(base, 115200, 0xDEAD_BEEF)
+
+    // 0b1010_0101 = 165; control = 165 + 115200 = 115365
+    assert(regs.control == 115365)
+    assert(regs.status == 1)
+    assert(regs.tx_data == 0xDEAD_BEEF)
+    assert(regs.rx_data == 0xCAFE_BABE)
+    assert(total == 115365 + 1 + 0xDEAD_BEEF)
+}

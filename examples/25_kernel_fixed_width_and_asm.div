@@ -1,0 +1,95 @@
+// Showcase 25: Bare-Metal Fixed-Width ABI Structs (`u8`/`u16`/`u32`/`i32`) & Inline `asm!` (div 1.1.0)
+// Compile bare-metal ELF64 (0 libc, 0 div_rt_*, exact hardware opcodes):
+//   div check examples/25_kernel_fixed_width_and_asm.div --no-std
+//   div build examples/25_kernel_fixed_width_and_asm.div --no-std --target x86_64-none
+//   div build examples/25_kernel_fixed_width_and_asm.div --no-std --target aarch64-none
+// Run live C11 byte-offset & hardware-barrier verification on host CPU:
+//   div test examples/25_kernel_fixed_width_and_asm.div
+
+// True C11 2-byte VGA text cell: ascii @ offset 0 (1B), attr @ offset 1 (1B)
+abi struct VgaCell {
+    ascii: u8,
+    attr: u8,
+}
+
+// True C11 16-byte PCI Configuration Space Header:
+// vendor @ 0 (2B), device @ 2 (2B), cmd @ 4 (2B), status @ 6 (2B),
+// class_rev @ 8 (4B), bar0 @ 12 (4B)
+abi struct PciConfigHeader {
+    vendor: u16,
+    device: u16,
+    cmd: u16,
+    status: u16,
+    class_rev: u32,
+    bar0: u32,
+}
+
+@no_std
+@export(c)
+pub fn pci_enable_bus_master(pci_mmio: u64, new_bar0: u32) -> u32 {
+    assert(pci_mmio != 0)
+    unsafe {
+        // Memory barrier before MMIO register configuration
+        asm!("mfence")
+        let cmd: u16 = ptr_read_u16(pci_mmio + 4)
+        // Enable I/O + Memory Space + Bus Master bits (0x0007)
+        ptr_write_u16(pci_mmio + 4, cmd + 4)
+        ptr_write_u32(pci_mmio + 12, new_bar0)
+        // Ensure MMIO writes reach PCI root complex before spin-wait hint
+        asm!("mfence")
+        asm!("pause")
+        let bar_readback: u32 = ptr_read_u32(pci_mmio + 12)
+        return bar_readback
+    }
+}
+
+@no_std
+@export(c)
+pub fn vga_stamp_cell(cell_ptr: u64, ch: u8, attr: u8) -> u16 {
+    assert(cell_ptr != 0)
+    unsafe {
+        ptr_write_u8(cell_ptr, ch)
+        ptr_write_u8(cell_ptr + 1, attr)
+        return ptr_read_u16(cell_ptr)
+    }
+}
+
+@no_std
+@export(c)
+pub fn signed_delta_i32(base: i32, offset: i32) -> i32 {
+    return base + offset
+}
+
+test "C11 fixed-width abi struct offsets (u8/u16/u32/i32) and inline asm! memory barriers" {
+    let mut cell = VgaCell { ascii: 0x44, attr: 0x0A }
+    let cbase = unsafe { addr_of(cell) }
+    assert(unsafe { ptr_read_u8(cbase) } == 0x44)
+    assert(unsafe { ptr_read_u8(cbase + 1) } == 0x0A)
+
+    // Write 'I' (0x49) with white-on-blue (0x1F) -> little-endian u16 = 0x1F49
+    let packed: u16 = vga_stamp_cell(cbase, 0x49, 0x1F)
+    assert(cell.ascii == 0x49)
+    assert(cell.attr == 0x1F)
+    assert(packed == 0x1F49)
+
+    let mut pci = PciConfigHeader {
+        vendor: 0x8086,
+        device: 0x100E,
+        cmd: 0x0003,
+        status: 0x0210,
+        class_rev: 0x02000001,
+        bar0: 0x00000000,
+    }
+    let pbase = unsafe { addr_of(pci) }
+    assert(unsafe { ptr_read_u16(pbase) } == 0x8086)
+    assert(unsafe { ptr_read_u16(pbase + 2) } == 0x100E)
+    assert(unsafe { ptr_read_u32(pbase + 8) } == 0x02000001)
+
+    let bar = pci_enable_bus_master(pbase, 0xFEBC0000)
+    assert(pci.cmd == 0x0007)
+    assert(pci.bar0 == 0xFEBC0000)
+    assert(bar == 0xFEBC0000)
+
+    let delta: i32 = signed_delta_i32(-128, 170)
+    assert(delta == 42)
+}

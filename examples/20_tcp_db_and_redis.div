@@ -1,0 +1,174 @@
+import std.fs
+import std.tcp
+import std.db
+
+fn serve_resp_session(listener: tcp.Listener) -> Result<i64, i64> {
+    let mut conn = listener.accept()?
+
+    // 1. PING -> +PONG
+    let _ = conn.read_line()?
+    let _ = conn.read_line()?
+    let cmd1 = conn.read_line()?
+    assert(cmd1.equals("PING"))
+    let _ = conn.write("+PONG\r\n")?
+
+    // 2. SET session:divo active -> +OK
+    let _ = conn.read_line()?
+    let _ = conn.read_line()?
+    let cmd2 = conn.read_line()?
+    assert(cmd2.equals("SET"))
+    let _ = conn.read_line()?
+    let key2 = conn.read_line()?
+    assert(key2.equals("session:divo"))
+    let _ = conn.read_line()?
+    let val2 = conn.read_line()?
+    assert(val2.equals("active"))
+    let _ = conn.write("+OK\r\n")?
+
+    // 3. GET session:divo -> $6\r\nactive\r\n
+    let _ = conn.read_line()?
+    let _ = conn.read_line()?
+    let _ = conn.read_line()?
+    let _ = conn.read_line()?
+    let _ = conn.read_line()?
+    let _ = conn.write("$6\r\nactive\r\n")?
+
+    // 4. INCR pageviews -> :101
+    let _ = conn.read_line()?
+    let _ = conn.read_line()?
+    let _ = conn.read_line()?
+    let _ = conn.read_line()?
+    let _ = conn.read_line()?
+    let _ = conn.write(":101\r\n")?
+
+    // 5. DEL session:divo -> :1
+    let _ = conn.read_line()?
+    let _ = conn.read_line()?
+    let _ = conn.read_line()?
+    let _ = conn.read_line()?
+    let _ = conn.read_line()?
+    let _ = conn.write(":1\r\n")?
+
+    return Ok(5)
+}
+
+fn demo_wal_store(path: str) -> Result<i64, i64> {
+    if fs.exists(path) {
+        let _ = fs.remove(path)
+    }
+
+    // Write, overwrite, delete, and compact a crash-safe CRC32 WAL database
+    {
+        let mut store = db.open(path)?
+        let _ = store.set("author", "Divo")?
+        let _ = store.set("status", "draft")?
+        let _ = store.set("status", "production")?
+        let _ = store.set_i64("release_num", 82)?
+        let _ = store.set("ephemeral", "delete_me")?
+        let deleted = store.delete("ephemeral")?
+        assert(deleted)
+        assert(store.len() == 3)
+        let compacted = store.compact()?
+        assert(compacted == 3)
+    }
+
+    // Reopen from disk to prove CRC32 WAL replay durability
+    let mut verified_num = 0
+    {
+        let store2 = db.open(path)?
+        assert(store2.len() == 3)
+        assert(!store2.has("ephemeral"))
+        let author = store2.get("author")?
+        let status = store2.get("status")?
+        verified_num = store2.get_i64("release_num")?
+        assert(author.equals("Divo"))
+        assert(status.equals("production"))
+        assert(verified_num == 82)
+    }
+
+    let _ = fs.remove(path)?
+    return Ok(verified_num)
+}
+
+fn demo_tcp_and_redis() -> Result<i64, i64> {
+    let listener = tcp.bind("127.0.0.1:0")?
+    let port = listener.local_port()
+    assert(port > 0)
+
+    let mut addr = String.from("127.0.0.1:")
+    addr.push_i64(port)
+
+    let mut pageviews = 0
+    scope |s| {
+        let srv = s.spawn(|| {
+                match serve_resp_session(listener) {
+                    Ok(n) => n,
+                    Err(_) => -1,
+                }
+            })
+
+        let mut redis = db.redis_connect(addr)?
+        let pong = redis.ping()?
+        assert(pong.equals("PONG"))
+
+        let ok = redis.set("session:divo", "active")?
+        assert(ok.equals("OK"))
+
+        let val = redis.get("session:divo")?
+        assert(val.equals("active"))
+
+        pageviews = redis.incr("pageviews")?
+        assert(pageviews == 101)
+
+        let removed = redis.del("session:divo")?
+        assert(removed == 1)
+
+        let handled = srv.join()
+        assert(handled == 5)
+    }
+
+    return Ok(pageviews)
+}
+
+test "wal store persists, compacts, and reloads with zero leaks" {
+    let before = live_allocs()
+    let num = match demo_wal_store("div_test_wal_020.db") {
+        Ok(v) => v,
+        Err(e) => -e,
+    }
+    let after = live_allocs()
+    assert(num == 82)
+    assert(after == before)
+}
+
+test "live tcp loopback and native redis resp client work with zero leaks" {
+    let before = live_allocs()
+    let views = match demo_tcp_and_redis() {
+        Ok(v) => v,
+        Err(e) => -e,
+    }
+    let after = live_allocs()
+    assert(views == 101)
+    assert(after == before)
+}
+
+fn main() {
+    let before = live_allocs()
+    let wal_num = match demo_wal_store("div_showcase_wal_020.db") {
+        Ok(v) => v,
+        Err(e) => -e,
+    }
+    let redis_views = match demo_tcp_and_redis() {
+        Ok(v) => v,
+        Err(e) => -e,
+    }
+    let after = live_allocs()
+
+    assert(wal_num == 82)
+    assert(redis_views == 101)
+    assert(after == before, "std.tcp / std.db showcase leaked heap allocations!")
+
+    print("WAL persistent store verified: release_num =", wal_num)
+    print("Live TCP + Redis RESP verified: pageviews =", redis_views)
+    print("Live heap allocs delta:", after - before)
+}

@@ -1,0 +1,54 @@
+// Contoh 06: Demo Jantung Inovasi DIV — VRA Memory & Region Safety Checker (O(N))!
+// Perhatikan: TIDAK ADA SATU PUN simbol lifetime `'a` ala Rust,
+// tetapi DIV menangkap SEMUA bug memori berbahaya ini di waktu compile!
+
+struct Buffer {
+    size: i64,
+}
+
+struct Account {
+    balance: f64,
+}
+
+struct Node {
+    val: i64,
+}
+
+fn destroy(take b: Buffer) {}
+
+fn transfer(mut from: Account, mut to: Account) {
+    from.balance -= 10.0
+    to.balance += 10.0
+}
+
+fn demo_memory_bugs() -> Node {
+    // 1. USE-AFTER-MOVE (E0301): data sudah di-`take`, dilarang dipakai lagi!
+    let buf = Buffer { size: 1024 }
+    destroy(take buf)
+    let leaked_size = buf.size
+
+    // 2. MOVE-INSIDE-LOOP (E0302): memindahkan variabel luar di dalam loop!
+    let buf2 = Buffer { size: 256 }
+    for i in 0..3 {
+        destroy(take buf2)
+    }
+
+    // 3. MUTABLE ALIASING / LAW OF EXCLUSIVITY (E0303): `acc` dipinjam mut 2x sekaligus!
+    let mut acc = Account { balance: 100.0 }
+    transfer(mut acc, mut acc)
+
+    // 4. REGION ESCAPE VIA OUTER ASSIGNMENT (E0306): pointer `@req` kabur ke variabel luar!
+    let mut escaped = Node { val: 0 }
+    region req {
+        let local_node = @req Node { val: 77 }
+        escaped = local_node
+    }
+
+    // 5. REGION ESCAPE VIA BLOCK RESULT (E0305): arena `@tmp` kabur keluar blok!
+    let bad_node = region tmp {
+        let n = @tmp Node { val: 42 }
+        n
+    }
+
+    return bad_node
+}

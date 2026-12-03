@@ -1,0 +1,131 @@
+// DIV v0.3.1 Showcase — User-Defined Generics, Lightweight `interface`, `impl` Methods & Zero-Cost Bounds!
+// Run:  `div run examples/14_generics_and_interfaces.div`
+// Test: `div test examples/14_generics_and_interfaces.div`
+// Exe:  `div build examples/14_generics_and_interfaces.div --exe`
+
+interface Scorable {
+    fn score(self) -> f64
+}
+
+struct Box<T> {
+    value: T,
+}
+
+impl<T> Box<T> {
+    fn unwrap(self) -> T {
+        return self.value
+    }
+}
+
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+enum Maybe<T> {
+    None,
+    Some(T),
+}
+
+struct Circle {
+    radius: f64,
+}
+
+struct Rect {
+    w: f64,
+    h: f64,
+}
+
+impl Circle {
+    fn diameter(self) -> f64 {
+        return self.radius * 2.0
+    }
+
+    fn grow(mut self, factor: f64) {
+        self.radius = self.radius * factor
+    }
+}
+
+impl Scorable for Circle {
+    fn score(self) -> f64 {
+        return 3.14159265 * self.radius * self.radius
+    }
+}
+
+impl Scorable for Rect {
+    fn score(self) -> f64 {
+        return self.w * self.h
+    }
+}
+
+// Generic functions — zero turbofish, full type inference, zero-cost monomorphization!
+fn swap<A, B>(p: Pair<A, B>) -> Pair<B, A> {
+    return Pair<B, A> { first: p.second, second: p.first }
+}
+
+fn unwrap_or<T>(m: Maybe<T>, fallback: T) -> T {
+    return match m {
+        Maybe.Some(v) => v,
+        Maybe.None => fallback,
+    }
+}
+
+fn best_score<T: Scorable>(a: T, b: T) -> f64 {
+    let sa = a.score()
+    let sb = b.score()
+    if sa > sb { return sa }
+    return sb
+}
+
+fn main() {
+    let bi = Box<i64> { value: 777 }
+    let bf = Box<f64> { value: 99.5 }
+    print("Box<i64> =", bi.unwrap(), "| Box<f64> =", bf.unwrap())
+
+    let p = Pair<i64, f64> { first: 10, second: 2.5 }
+    let q = swap(p)
+    print("Swapped Pair => first:", q.first, "second:", q.second)
+
+    let found = Maybe.Some(42)
+    let missing: Maybe<i64> = Maybe.None
+    print("Maybe.Some =>", unwrap_or(found, 0), "| Maybe.None =>", unwrap_or(missing, -1))
+
+    let mut c1 = Circle { radius: 2.0 }
+    c1.grow(2.5) // radius = 5.0 -> diameter = 10.0, score = 78.5398...
+    let c2 = Circle { radius: 3.0 }
+    print("Circle diameter =", c1.diameter(), "| best Circle score =", best_score(c1, c2))
+
+    let r1 = Rect { w: 4.0, h: 5.0 }
+    let r2 = Rect { w: 8.0, h: 6.0 }
+    print("Best Rect score =", best_score(r1, r2))
+}
+
+test "generic Box<T> and Pair<A, B> monomorphize cleanly" {
+    let b = Box<i64> { value: 123 }
+    assert(b.unwrap() == 123)
+    let p = Pair<i64, f64> { first: 7, second: 3.5 }
+    let q = swap(p)
+    assert(q.first > 3.4 && q.first < 3.6)
+    assert(q.second == 7)
+}
+
+test "generic Maybe<T> supports inferred Some and annotated None" {
+    let m1 = Maybe.Some(99)
+    let m2: Maybe<i64> = Maybe.None
+    assert(unwrap_or(m1, 0) == 99)
+    assert(unwrap_or(m2, 55) == 55)
+}
+
+test "interface Scorable bound and mut self method work natively" {
+    let mut c = Circle { radius: 2.0 }
+    c.grow(3.0) // radius = 6.0
+    assert(c.diameter() > 11.9 && c.diameter() < 12.1)
+    let small = Circle { radius: 1.0 }
+    let top = best_score(c, small)
+    assert(top > 113.0 && top < 113.2)
+
+    let r1 = Rect { w: 10.0, h: 4.0 }
+    let r2 = Rect { w: 3.0, h: 5.0 }
+    let top_r = best_score(r1, r2)
+    assert(top_r > 39.9 && top_r < 40.1)
+}
